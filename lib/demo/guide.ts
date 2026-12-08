@@ -25,6 +25,8 @@ const RAJASTHAN_DEFAULT_ORDER = [
   "Ajmer",
   "Pushkar",
   "Udaipur",
+  "Kumbhalgarh",
+  "Ranakpur",
   "Delhi (Return)",
 ] as const;
 
@@ -33,7 +35,9 @@ const RAJASTHAN_DEFAULT_MODES: Record<string, string> = {
   Jaipur: "car",
   Ajmer: "car",
   Pushkar: "bus",
-  Udaipur: "flight",
+  Udaipur: "bike",
+  Kumbhalgarh: "walk",
+  Ranakpur: "flight",
   "Delhi (Return)": "car",
 };
 
@@ -98,7 +102,7 @@ export function evaluateDemoGuideSteps({
   localProgress = {},
 }: EvaluateDemoGuideInput): DemoGuideStepStatus[] {
   const tripCreatedMs = Date.parse(trip.created_at);
-  const baselineExpenseCount = trip.demo_key === "cycle" ? 3 : 5;
+  const baselineExpenseCount = trip.demo_key === "cycle" ? 3 : 9;
   const baselineMemberCount = trip.demo_key === "cycle" ? 3 : 4;
 
   const hasNewExpenseAfterSeed = expenses.some((e) => {
@@ -154,7 +158,7 @@ export function evaluateDemoGuideSteps({
       id: "change_mode",
       number: 3,
       label: "Change a travel mode",
-      hint: "Tap a leg badge (Train/Cab/Bus/Flight)",
+      hint: "Tap a leg badge (Train/Cab/Bus/Bike/Walk/Flight)",
       completed: changeModeDone,
       hrefSuffix: "/route",
     },

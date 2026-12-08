@@ -360,4 +360,340 @@ describe("buildTimeline", () => {
     expect(scenes[0]?.camera.center).toHaveLength(2);
     expect(scenes[0]?.camera.zoom).toBeGreaterThan(0);
   });
+
+  it("covers all 6 transport modes, all 6 expense categories, join & leave events inside 75s cap", () => {
+    const fullMembers: MovieMemberInput[] = [
+      { id: "aman", name: "Aman", role: "admin", joinedAt: "2026-12-01T05:30:00+05:30" },
+      { id: "riya", name: "Riya", role: "member", joinedAt: "2026-12-01T05:30:00+05:30" },
+      {
+        id: "karan",
+        name: "Karan",
+        role: "member",
+        joinedAt: "2026-12-01T05:30:00+05:30",
+        leftAt: "2026-12-05T18:30:00+05:30",
+      },
+      { id: "neha", name: "Neha", role: "member", joinedAt: "2026-12-04T10:00:00+05:30" },
+    ];
+
+    const fullStops: MovieStopInput[] = [
+      {
+        id: "s-delhi",
+        name: "Delhi",
+        position: 1000,
+        lat: 28.6139,
+        lng: 77.209,
+        arriveAt: "2026-12-01T05:30:00+05:30",
+        departAt: "2026-12-01T06:00:00+05:30",
+        mode_to_next: "train",
+      },
+      {
+        id: "s-jaipur",
+        name: "Jaipur",
+        position: 2000,
+        lat: 26.9124,
+        lng: 75.7873,
+        arriveAt: "2026-12-01T10:30:00+05:30",
+        departAt: "2026-12-03T09:30:00+05:30",
+        mode_to_next: "car",
+      },
+      {
+        id: "s-ajmer",
+        name: "Ajmer",
+        position: 2500,
+        lat: 26.4499,
+        lng: 74.6399,
+        arriveAt: "2026-12-03T12:00:00+05:30",
+        departAt: "2026-12-03T15:00:00+05:30",
+        mode_to_next: "car",
+      },
+      {
+        id: "s-pushkar",
+        name: "Pushkar",
+        position: 3000,
+        lat: 26.4897,
+        lng: 74.5511,
+        arriveAt: "2026-12-03T15:45:00+05:30",
+        departAt: "2026-12-04T12:30:00+05:30",
+        mode_to_next: "bus",
+      },
+      {
+        id: "s-udaipur",
+        name: "Udaipur",
+        position: 4000,
+        lat: 24.5854,
+        lng: 73.7125,
+        arriveAt: "2026-12-04T17:30:00+05:30",
+        departAt: "2026-12-05T08:30:00+05:30",
+        mode_to_next: "bike",
+      },
+      {
+        id: "s-kumbhalgarh",
+        name: "Kumbhalgarh",
+        position: 5000,
+        lat: 25.1528,
+        lng: 73.587,
+        arriveAt: "2026-12-05T11:00:00+05:30",
+        departAt: "2026-12-05T13:30:00+05:30",
+        mode_to_next: "walk",
+      },
+      {
+        id: "s-ranakpur",
+        name: "Ranakpur",
+        position: 5500,
+        lat: 25.1157,
+        lng: 73.4728,
+        arriveAt: "2026-12-05T16:00:00+05:30",
+        departAt: "2026-12-06T15:30:00+05:30",
+        mode_to_next: "flight",
+      },
+      {
+        id: "s-delhi-ret",
+        name: "Delhi (Return)",
+        position: 6000,
+        lat: 28.5562,
+        lng: 77.1,
+        arriveAt: "2026-12-06T18:30:00+05:30",
+        mode_to_next: "car",
+      },
+    ];
+
+    const fullExpenses: MovieExpenseInput[] = [
+      {
+        id: "e1",
+        title: "Jaipur hotel",
+        category: "stay",
+        amountMinor: 900000,
+        paidBy: "aman",
+        spentAt: "2026-12-01T12:00:00+05:30",
+        participants: ["aman", "riya", "karan"],
+        kind: "planned",
+      },
+      {
+        id: "e2",
+        title: "Dinner",
+        category: "food",
+        amountMinor: 240000,
+        paidBy: "riya",
+        spentAt: "2026-12-02T20:30:00+05:30",
+        participants: ["aman", "riya", "karan"],
+        kind: "actual",
+      },
+      {
+        id: "e3",
+        title: "Ajmer lunch",
+        category: "food",
+        amountMinor: 100000,
+        paidBy: "aman",
+        spentAt: "2026-12-03T13:15:00+05:30",
+        participants: ["aman", "riya", "karan"],
+        kind: "actual",
+      },
+      {
+        id: "e4",
+        title: "Jaipur–Pushkar cab",
+        category: "transport",
+        amountMinor: 350000,
+        paidBy: "aman",
+        spentAt: "2026-12-03T18:00:00+05:30",
+        participants: ["aman", "riya", "karan"],
+        kind: "actual",
+      },
+      {
+        id: "e5",
+        title: "Scooter",
+        category: "transport",
+        amountMinor: 120000,
+        paidBy: "karan",
+        spentAt: "2026-12-04T11:30:00+05:30",
+        participants: ["aman", "riya", "karan", "neha"],
+        kind: "actual",
+      },
+      {
+        id: "e6",
+        title: "Lake Pichola boat & fort tickets",
+        category: "activities",
+        amountMinor: 280000,
+        paidBy: "neha",
+        spentAt: "2026-12-04T19:00:00+05:30",
+        participants: ["aman", "riya", "karan", "neha"],
+        kind: "actual",
+      },
+      {
+        id: "e7",
+        title: "Rajasthani handicrafts & silver",
+        category: "shopping",
+        amountMinor: 260000,
+        paidBy: "riya",
+        spentAt: "2026-12-05T16:30:00+05:30",
+        participants: ["aman", "riya", "karan", "neha"],
+        kind: "actual",
+      },
+      {
+        id: "e8",
+        title: "Medical kit, water & tips",
+        category: "other",
+        amountMinor: 90000,
+        paidBy: "neha",
+        spentAt: "2026-12-06T10:30:00+05:30",
+        participants: ["aman", "riya", "neha"],
+        kind: "actual",
+      },
+      {
+        id: "e9",
+        title: "Group photo prints & keepsake box",
+        category: "other",
+        amountMinor: 120000,
+        paidBy: "aman",
+        spentAt: "2026-12-06T19:00:00+05:30",
+        participants: ["aman", "riya", "karan", "neha"],
+        kind: "actual",
+      },
+    ];
+
+    const engineMembers: EngineMember[] = fullMembers.map((m) => ({
+      id: m.id,
+      name: m.name,
+      joinedAt: m.joinedAt,
+      leftAt: m.leftAt,
+      role: m.role ?? "member",
+    }));
+    const engineExpenses: EngineExpense[] = [
+      {
+        id: "e1",
+        amountMinor: 900000,
+        spentAt: "2026-12-01T12:00:00+05:30",
+        paidBy: "aman",
+        splitType: "equal",
+        kind: "planned",
+        participants: ["aman", "riya", "karan"],
+        category: "stay",
+      },
+      {
+        id: "e2",
+        amountMinor: 240000,
+        spentAt: "2026-12-02T20:30:00+05:30",
+        paidBy: "riya",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "karan"],
+        category: "food",
+      },
+      {
+        id: "e3",
+        amountMinor: 100000,
+        spentAt: "2026-12-03T13:15:00+05:30",
+        paidBy: "aman",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "karan"],
+        category: "food",
+      },
+      {
+        id: "e4",
+        amountMinor: 350000,
+        spentAt: "2026-12-03T18:00:00+05:30",
+        paidBy: "aman",
+        splitType: "exact",
+        exact: { aman: 150000, riya: 120000, karan: 80000 },
+        kind: "actual",
+        participants: ["aman", "riya", "karan"],
+        category: "transport",
+      },
+      {
+        id: "e5",
+        amountMinor: 120000,
+        spentAt: "2026-12-04T11:30:00+05:30",
+        paidBy: "karan",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "karan", "neha"],
+        category: "transport",
+      },
+      {
+        id: "e6",
+        amountMinor: 280000,
+        spentAt: "2026-12-04T19:00:00+05:30",
+        paidBy: "neha",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "karan", "neha"],
+        category: "activities",
+      },
+      {
+        id: "e7",
+        amountMinor: 260000,
+        spentAt: "2026-12-05T16:30:00+05:30",
+        paidBy: "riya",
+        splitType: "exact",
+        exact: { aman: 60000, riya: 110000, karan: 40000, neha: 50000 },
+        kind: "actual",
+        participants: ["aman", "riya", "karan", "neha"],
+        category: "shopping",
+      },
+      {
+        id: "e8",
+        amountMinor: 90000,
+        spentAt: "2026-12-06T10:30:00+05:30",
+        paidBy: "neha",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "neha"],
+        category: "other",
+      },
+      {
+        id: "e9",
+        amountMinor: 120000,
+        spentAt: "2026-12-06T19:00:00+05:30",
+        paidBy: "aman",
+        splitType: "equal",
+        kind: "actual",
+        participants: ["aman", "riya", "karan", "neha"],
+        forced: ["karan"],
+        category: "other",
+      },
+    ];
+
+    const settlements = simplifyDebts(
+      computeBalances(engineExpenses, engineMembers, { timeZone: "Asia/Kolkata" })
+    );
+    expect(settlements.length).toBeGreaterThan(0);
+
+    const scenes = buildTimeline({
+      trip: {
+        id: "trip-full-demo",
+        name: "Rajasthan Trip",
+        origin: "Delhi",
+        destination: "Delhi (Return)",
+        startDate: "2026-12-01",
+        endDate: "2026-12-06",
+        timezone: "Asia/Kolkata",
+      },
+      members: fullMembers,
+      stops: fullStops,
+      expenses: fullExpenses,
+      settlements,
+    });
+
+    const travelModes = scenes
+      .filter((s) => s.type === "travel")
+      .map((s) => (s.payload as TravelScenePayload).mode);
+    expect(new Set(travelModes)).toEqual(
+      new Set(["train", "car", "bus", "bike", "walk", "flight"])
+    );
+
+    const sceneKinds = scenes
+      .filter((s) => s.type === "expense")
+      .map((s) => (s.payload as ExpenseScenePayload).sceneKind);
+    expect(new Set(sceneKinds)).toEqual(
+      new Set(["hotel", "restaurant", "ride", "fun", "shop", "generic"])
+    );
+
+    expect(scenes.some((s) => s.type === "join" && s.actors.includes("neha"))).toBe(true);
+    expect(scenes.some((s) => s.type === "leave" && s.actors.includes("karan"))).toBe(true);
+    expect(scenes.some((s) => s.type === "settle")).toBe(true);
+    expect(scenes[scenes.length - 1]?.type).toBe("outro");
+
+    const totalMs = scenes.reduce((sum, s) => sum + s.durationMs, 0);
+    expect(totalMs).toBeLessThanOrEqual(75_000);
+  });
 });

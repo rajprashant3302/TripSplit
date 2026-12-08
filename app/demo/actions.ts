@@ -48,7 +48,7 @@ export async function createDemoTrip(options?: { reset?: boolean }): Promise<Cre
   if (error) {
     if (error.message.toLowerCase().includes("seed_demo_trips")) {
       throw new Error(
-        "Database function seed_demo_trips is missing. Run supabase/migrations/009_demo_trips_rpc.sql in Supabase SQL Editor."
+        "Database function seed_demo_trips is missing. Run supabase/migrations/009_demo_trips_rpc.sql and 010_demo_all_possibilities.sql in Supabase SQL Editor."
       );
     }
     throw new Error(error.message);

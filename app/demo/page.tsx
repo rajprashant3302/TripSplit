@@ -225,8 +225,13 @@ export default function DemoPage() {
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {rajasthan.members.length} travelers (Neha joined Day 4) ·{" "}
+                    {rajasthan.members.length} travelers (Neha joined Day 4 · Karan left Day 5) ·{" "}
                     {rajasthan.stops.length} stops · {rajasthan.expenses.length} expenses
+                  </p>
+                  <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+                    Covers all 6 travel modes (train, car, bus, bike, walk, flight), all 6 expense
+                    categories (stay, food, transport, activities, shopping, other), planned vs
+                    actual, uneven paisa rounding, exact splits &amp; admin forced override.
                   </p>
                 </div>
 
@@ -249,7 +254,13 @@ export default function DemoPage() {
                 />
                 <span className="text-xs text-muted-foreground">
                   {rajasthan.members
-                    .map((m) => (m.name === "Neha" ? "Neha (Joined Day 4)" : m.name))
+                    .map((m) =>
+                      m.name === "Neha"
+                        ? "Neha (Joined Day 4)"
+                        : m.name === "Karan" && m.left_at
+                          ? "Karan (Left Day 5)"
+                          : m.name
+                    )
                     .join(" · ")}
                 </span>
               </div>

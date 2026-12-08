@@ -16,7 +16,7 @@ Group trips usually fall apart across three disconnected tools: a notes doc or c
 
 Each visitor automatically receives an isolated, private copy of two seeded trips as **Aman (Admin)** so parallel evaluators never overwrite each other:
 
-1. **Rajasthan Trip (Day 1–6):** `Delhi → Jaipur → Ajmer → Pushkar → Udaipur → Delhi (Return)` showcasing train/cab/bus/flight legs, late-joiner **Neha (Joined Day 4)**, planned hotel stay (`₹9,000`), actual meals/scooters, uneven 3-way paisa rounding (`₹1,000`), exact cab split (`₹3,500`), and an interactive floating **Demo guide** that automatically checks off steps 1–5.
+1. **Rajasthan Trip (Day 1–6):** `Delhi → Jaipur → Ajmer → Pushkar → Udaipur → Kumbhalgarh → Ranakpur → Delhi (Return)` showcasing all **6 travel modes** (`train`, `car`, `bus`, `bike`, `walk`, `flight`), all **6 expense categories** (`stay`, `food`, `transport`, `activities`, `shopping`, `other`), planned fixed stay (`₹9,000`), actual expenses across equal/uneven paisa rounding (`₹1,000`) & custom exact splits (`₹3,500`, `₹2,600`), late-joiner **Neha (Joined Day 4)**, early-leaver **Karan (Left Day 5)** with post-leave exclusion + **Admin override** (`forced: true`), and an interactive floating **Demo guide** that automatically checks off steps 1–6.
 2. **Cycle Test:** A 3-person circular-debt trip (`Aman → Bhavna → Charan → Aman`, `₹1,000` each) demonstrating that `engine.simplifyDebts` cancels cycles down to **0 transfers** instead of 3.
 
 Use the **Reset demo** button in the top bar or Demo guide at any time to restore a clean Day 1–6 state.
@@ -184,23 +184,27 @@ All monetary calculations use **integer minor units (paise, `1 INR = 100 paise`)
 
 ### Debt Simplification — Rajasthan Worked Example
 
-From the seeded **Rajasthan Trip** (`jaipur hotel` ₹9,000 is `kind = 'planned'`, so it appears under Fixed Costs and is excluded from live net settlements):
+From the seeded **Rajasthan Trip** (`Jaipur hotel` ₹9,000 is `kind = 'planned'`, so it appears under Fixed Costs and is excluded from live net settlements):
 
-| Actual Expense                | Day   | Paid By |             Total | Shares                                                                  |
-| :---------------------------- | :---- | :------ | ----------------: | :---------------------------------------------------------------------- |
-| Dinner                        | Day 2 | Riya    | ₹2,400 (`240000`) | Aman ₹800, Riya ₹800, Karan ₹800                                        |
-| Ajmer lunch (uneven 3-way)    | Day 3 | Aman    | ₹1,000 (`100000`) | Aman ₹333.33 (`33333`), Riya ₹333.33 (`33333`), Karan ₹333.34 (`33334`) |
-| Jaipur–Pushkar cab (exact)    | Day 3 | Aman    | ₹3,500 (`350000`) | Aman ₹1,500, Riya ₹1,200, Karan ₹800                                    |
-| Scooter (4 people incl. Neha) | Day 4 | Karan   | ₹1,200 (`120000`) | Aman ₹300, Riya ₹300, Karan ₹300, Neha ₹300                             |
+| Actual Expense                                    | Day   | Category     | Paid By |             Total | Shares                                                                  |
+| :------------------------------------------------ | :---- | :----------- | :------ | ----------------: | :---------------------------------------------------------------------- |
+| Dinner                                            | Day 2 | `food`       | Riya    | ₹2,400 (`240000`) | Aman ₹800, Riya ₹800, Karan ₹800                                        |
+| Ajmer lunch (uneven 3-way)                        | Day 3 | `food`       | Aman    | ₹1,000 (`100000`) | Aman ₹333.33 (`33333`), Riya ₹333.33 (`33333`), Karan ₹333.34 (`33334`) |
+| Jaipur–Pushkar cab (exact)                        | Day 3 | `transport`  | Aman    | ₹3,500 (`350000`) | Aman ₹1,500, Riya ₹1,200, Karan ₹800                                    |
+| Scooter (4 people incl. Neha)                     | Day 4 | `transport`  | Karan   | ₹1,200 (`120000`) | Aman ₹300, Riya ₹300, Karan ₹300, Neha ₹300                             |
+| Lake Pichola boat & fort tickets                  | Day 4 | `activities` | Neha    | ₹2,800 (`280000`) | Aman ₹700, Riya ₹700, Karan ₹700, Neha ₹700                             |
+| Rajasthani handicrafts & silver (exact)           | Day 5 | `shopping`   | Riya    | ₹2,600 (`260000`) | Aman ₹600, Riya ₹1,100, Karan ₹400, Neha ₹500                           |
+| Medical kit, water & tips (post-Karan leave)      | Day 6 | `other`      | Neha    |    ₹900 (`90000`) | Aman ₹300, Riya ₹300, Neha ₹300 (Karan left Day 5)                      |
+| Group photo prints & keepsake (`forced` override) | Day 6 | `other`      | Aman    | ₹1,200 (`120000`) | Aman ₹300, Riya ₹300, Karan ₹300 (`Admin override`), Neha ₹300          |
 
-Resulting member ledger (`Total Actual = ₹8,100` = `810000` paise):
+Resulting member ledger (`Total Actual = ₹15,600.00` = `1560000` paise):
 
-- **Aman:** Paid `₹4,500.00` (`450000`) − Consumed `₹2,933.33` (`293333`) = **`+₹1,566.67`** (`+156667`, owed)
-- **Riya:** Paid `₹2,400.00` (`240000`) − Consumed `₹2,633.33` (`263333`) = **`-₹233.33`** (`-23333`, owes)
-- **Karan:** Paid `₹1,200.00` (`120000`) − Consumed `₹2,233.34` (`223334`) = **`-₹1,033.34`** (`-103334`, owes)
-- **Neha:** Paid `₹0.00` (`0`) − Consumed `₹300.00` (`30000`) = **`-₹300.00`** (`-30000`, owes)
+- **Neha:** Paid `₹3,700.00` (`370000`) − Consumed `₹2,100.00` (`210000`) = **`+₹1,600.00`** (`+160000`, owed)
+- **Aman:** Paid `₹5,700.00` (`570000`) − Consumed `₹4,833.33` (`483333`) = **`+₹866.67`** (`+86667`, owed)
+- **Riya:** Paid `₹5,000.00` (`500000`) − Consumed `₹5,033.33` (`503333`) = **`-₹33.33`** (`-3333`, owes)
+- **Karan:** Paid `₹1,200.00` (`120000`) − Consumed `₹3,633.34` (`363334`) = **`-₹2,433.34`** (`-243334`, owes)
 
-Invariant sum: `+156667 - 23333 - 103334 - 30000 = 0`. `simplifyDebts` resolves all balances in **3 transfers** (`Karan → Aman ₹1,033.34`, `Neha → Aman ₹300`, `Riya → Aman ₹233.33`). When `n <= 12`, `simplifyDebtsOptimal` uses bitmask dynamic programming to cancel independent zero-sum cycles (proven in **Cycle Test**, where `Aman → Bhavna → Charan → Aman` yields **0 transfers** instead of 3).
+Invariant sum: `+160000 + 86667 - 3333 - 243334 = 0`. `simplifyDebts` resolves all balances in **3 transfers** (`Karan → Neha ₹1,600.00`, `Karan → Aman ₹833.34`, `Riya → Aman ₹33.33`). When `n <= 12`, `simplifyDebtsOptimal` uses bitmask dynamic programming to cancel independent zero-sum cycles (proven in **Cycle Test**, where `Aman → Bhavna → Charan → Aman` yields **0 transfers** instead of 3).
 
 ---
 

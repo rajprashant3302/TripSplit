@@ -15,11 +15,13 @@ const BASE_STOPS: Array<{
   { name: "Jaipur", mode_to_next: "car", position: 2000, version: 1, updated_at: BASE_TS },
   { name: "Ajmer", mode_to_next: "car", position: 2500, version: 1, updated_at: BASE_TS },
   { name: "Pushkar", mode_to_next: "bus", position: 3000, version: 1, updated_at: BASE_TS },
-  { name: "Udaipur", mode_to_next: "flight", position: 4000, version: 1, updated_at: BASE_TS },
+  { name: "Udaipur", mode_to_next: "bike", position: 4000, version: 1, updated_at: BASE_TS },
+  { name: "Kumbhalgarh", mode_to_next: "walk", position: 5000, version: 1, updated_at: BASE_TS },
+  { name: "Ranakpur", mode_to_next: "flight", position: 5500, version: 1, updated_at: BASE_TS },
   {
     name: "Delhi (Return)",
     mode_to_next: "car",
-    position: 5000,
+    position: 6000,
     version: 1,
     updated_at: BASE_TS,
   },
@@ -31,6 +33,10 @@ const BASE_EXPENSES = [
   { id: "e3", created_at: BASE_TS },
   { id: "e4", created_at: BASE_TS },
   { id: "e5", created_at: BASE_TS },
+  { id: "e6", created_at: BASE_TS },
+  { id: "e7", created_at: BASE_TS },
+  { id: "e8", created_at: BASE_TS },
+  { id: "e9", created_at: BASE_TS },
 ];
 
 const BASE_MEMBERS = [{ id: "m1" }, { id: "m2" }, { id: "m3" }, { id: "m4" }];
