@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-primary: 79 70 229; /* #4F46E5 */
+    --color-primary-deep: 55 48 163; /* #3730A3 */
+    --color-accent: 255 107 74; /* #FF6B4A */
+    --color-positive: 16 185 129; /* #10B981 */
+    --color-negative: 239 68 68; /* #EF4444 */
+    --color-warning: 245 158 11; /* #F59E0B */
+    --color-ink: 11 16 32; /* #0B1020 */
+    --color-surface: 245 245 251; /* #F5F5FB */
+    --color-surface-elevated: 255 255 255;
+
+    --background: 240 43% 97%; /* #F5F5FB */
+    --foreground: 226 49% 8%; /* #0B1020 */
+
+    --card: 0 0% 100%;
+    --card-foreground: 226 49% 8%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 226 49% 8%;
+
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 30% 93%;
+    --secondary-foreground: 226 49% 12%;
+
+    --muted: 240 24% 92%;
+    --muted-foreground: 226 18% 42%;
+
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 236 24% 88%;
+    --input: 236 24% 86%;
+    --ring: 243 75% 59%;
+
+    --radius: 12px;
+  }
+
+  .dark {
+    --color-primary: 99 102 241; /* #6366F1 */
+    --color-primary-deep: 79 70 229; /* #4F46E5 */
+    --color-accent: 255 122 92; /* #FF7A5C */
+    --color-positive: 52 211 153; /* #34D399 */
+    --color-negative: 248 113 113; /* #F87171 */
+    --color-warning: 251 191 36; /* #FBBF24 */
+    --color-ink: 245 245 251; /* #F5F5FB */
+    --color-surface: 11 16 32; /* #0B1020 */
+    --color-surface-elevated: 20 27 51; /* #141B33 */
+
+    --background: 226 49% 8%; /* #0B1020 */
+    --foreground: 240 43% 97%; /* #F5F5FB */
+
+    --card: 226 44% 14%; /* #141B33 */
+    --card-foreground: 240 43% 97%;
+
+    --popover: 226 44% 14%;
+    --popover-foreground: 240 43% 97%;
+
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 226 36% 19%;
+    --secondary-foreground: 240 43% 97%;
+
+    --muted: 226 34% 18%;
+    --muted-foreground: 232 22% 74%;
+
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 226 30% 23%;
+    --input: 226 30% 23%;
+    --ring: 239 84% 67%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply scroll-smooth antialiased;
+  }
+
+  body {
+    @apply bg-surface font-sans text-ink selection:bg-primary/20 selection:text-primary;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0b1020 !important;
+  }
+}

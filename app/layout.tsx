@@ -1,0 +1,103 @@
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+
+import { IdentityProvider } from "@/components/auth/identity-provider";
+import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
+import { QueryProvider } from "@/components/query-provider";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
+import "./globals.css";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "TripSplit — Plan together. Split fairly.",
+    template: "%s · TripSplit",
+  },
+  description:
+    "Collaborative multi-stop trip planner with a live route map, date-aware group expenses in exact paise, and instant UPI settlements.",
+  applicationName: "TripSplit",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "TripSplit",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "TripSplit",
+    locale: "en_IN",
+    url: "/",
+    title: "TripSplit — Plan together. Split fairly.",
+    description:
+      "Build multi-stop routes together, split expenses to the exact paisa, and settle up over UPI in the minimum number of transfers.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TripSplit — Plan together. Split fairly.",
+    description:
+      "Multi-stop group trip routes, date-aware expense splits, and one-tap UPI settlements.",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#4F46E5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1020" },
+  ],
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-surface font-sans text-ink antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <QueryProvider>
+            <IdentityProvider>
+              {children}
+              <PwaInstallBanner />
+            </IdentityProvider>
+          </QueryProvider>
+          <Toaster position="top-center" richColors />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
