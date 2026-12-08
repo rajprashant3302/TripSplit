@@ -32,6 +32,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@dicebear/collection": "9.4.3",
     "@dicebear/core": "9.4.3",
