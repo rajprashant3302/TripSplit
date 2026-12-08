@@ -1,121 +1,31 @@
+/**
+ * @module lib/queries/expenses
+ *
+ * Architecture: Expense mutations go through `/api/expenses` (never direct client SQL) so the
+ * deterministic `/lib/engine` computes & cross-verifies shares server-side before invoking
+ * Postgres transactional RPCs with optimistic version locks.
+ */
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import type { ExpenseShareRow, TripDetailData } from "@/types";
 import {
-  buildShares,
-  type Expense as EngineExpense,
-  type Member as EngineMember,
-} from "@/lib/engine";
-import type { DbExpenseCategory, DbExpenseKind, DbSplitType } from "@/lib/supabase/database.types";
-import { ConflictError, type ConflictDetails } from "@/lib/supabase/versioned-update";
-import {
-  tripKeys,
-  type ExpenseRow,
-  type ExpenseShareRow,
-  type MemberRow,
-  type TripDetailData,
-} from "./trips";
+  computeClientSharesOrThrow,
+  ExpenseConflictError,
+  upsertExpenseViaApi,
+  type SaveExpensePayload,
+} from "./expense-api";
+import { tripKeys } from "./keys";
 
-export class ExpenseConflictError extends ConflictError {
-  constructor(details: ConflictDetails, message?: string) {
-    super(details, message ?? "This expense was updated by someone else. Loaded latest values.");
-    this.name = "ExpenseConflictError";
-  }
-}
+export { ExpenseConflictError, type SaveExpensePayload };
 
-export interface SaveExpensePayload {
-  id: string;
-  title: string;
-  amountMinor: number;
-  category: DbExpenseCategory;
-  spentAt: string;
-  paidBy: string;
-  splitType: DbSplitType;
-  kind: DbExpenseKind;
-  participants: string[];
-  exact?: Record<string, number>;
-  forced?: string[];
-  expectedVersion?: number;
-  members: MemberRow[];
-  actorIsAdmin: boolean;
-  actorUserId: string;
-  timeZone: string;
-}
-
-function computeClientSharesOrThrow(payload: SaveExpensePayload) {
-  const engineMembers: EngineMember[] = payload.members.map((m) => ({
-    id: m.id,
-    name: m.name,
-    joinedAt: m.joined_at,
-    leftAt: m.left_at,
-    role: m.role,
-  }));
-
-  const engineExpense: EngineExpense = {
-    id: payload.id,
-    amountMinor: payload.amountMinor,
-    spentAt: payload.spentAt,
-    paidBy: payload.paidBy,
-    splitType: payload.splitType,
-    kind: payload.kind,
-    participants: payload.participants,
-    exact: payload.exact,
-    forced: payload.forced,
-    category: payload.category,
-  };
-
-  const result = buildShares(
-    engineExpense,
-    engineMembers,
-    payload.actorIsAdmin,
-    payload.timeZone || "Asia/Kolkata"
-  );
-
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
-  return result.value;
-}
-
+/** Creates an expense optimistically via `/api/expenses` with client share verification. */
 export function useCreateExpenseMutation(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: SaveExpensePayload) => {
-      const shares = computeClientSharesOrThrow(payload);
-      const clientShares = shares.map((s) => ({
-        member_id: s.memberId,
-        share_minor: s.amountMinor,
-        forced: s.forced,
-      }));
-
-      const res = await fetch("/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: payload.id,
-          trip_id: tripId,
-          title: payload.title,
-          amount_minor: payload.amountMinor,
-          category: payload.category,
-          spent_at: payload.spentAt,
-          paid_by: payload.paidBy,
-          split_type: payload.splitType,
-          kind: payload.kind,
-          participants: payload.participants,
-          exact: payload.exact,
-          forced: payload.forced,
-          client_shares: clientShares,
-        }),
-      });
-
-      const json = (await res.json()) as { error?: string; expense?: ExpenseRow };
-      if (!res.ok) {
-        throw new Error(json.error ?? "Failed to create expense");
-      }
-      return json.expense;
-    },
+    mutationFn: (payload: SaveExpensePayload) => upsertExpenseViaApi(tripId, "POST", payload),
     onMutate: async (payload) => {
       const shares = computeClientSharesOrThrow(payload);
       await queryClient.cancelQueries({ queryKey: tripKeys.detail(tripId) });
@@ -130,7 +40,7 @@ export function useCreateExpenseMutation(tripId: string) {
           share_minor: s.amountMinor,
           forced: s.forced,
         }));
-        const optimisticExpense: ExpenseRow & { expense_shares: ExpenseShareRow[] } = {
+        const optimisticExpense = {
           id: payload.id,
           trip_id: tripId,
           title: payload.title,
@@ -167,72 +77,12 @@ export function useCreateExpenseMutation(tripId: string) {
   });
 }
 
+/** Updates an existing expense using compare-and-swap version checking (`409` on concurrent edits). */
 export function useUpdateExpenseMutation(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: SaveExpensePayload) => {
-      if (payload.expectedVersion === undefined) {
-        throw new Error("Missing expense version for edit");
-      }
-      const shares = computeClientSharesOrThrow(payload);
-      const clientShares = shares.map((s) => ({
-        member_id: s.memberId,
-        share_minor: s.amountMinor,
-        forced: s.forced,
-      }));
-
-      const res = await fetch("/api/expenses", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: payload.id,
-          trip_id: tripId,
-          title: payload.title,
-          amount_minor: payload.amountMinor,
-          category: payload.category,
-          spent_at: payload.spentAt,
-          paid_by: payload.paidBy,
-          split_type: payload.splitType,
-          kind: payload.kind,
-          participants: payload.participants,
-          exact: payload.exact,
-          forced: payload.forced,
-          client_shares: clientShares,
-          expected_version: payload.expectedVersion,
-        }),
-      });
-
-      const json = (await res.json()) as {
-        error?: string;
-        expense?: ExpenseRow;
-        latest?: Record<string, unknown> | null;
-      };
-      if (res.status === 409) {
-        throw new ExpenseConflictError(
-          {
-            table: "expenses",
-            id: payload.id,
-            expectedVersion: payload.expectedVersion,
-            mine: {
-              title: payload.title,
-              amount_minor: payload.amountMinor,
-              category: payload.category,
-              spent_at: payload.spentAt,
-              paid_by: payload.paidBy,
-              split_type: payload.splitType,
-              kind: payload.kind,
-            },
-            theirs: json.latest ?? null,
-          },
-          json.error
-        );
-      }
-      if (!res.ok) {
-        throw new Error(json.error ?? "Failed to update expense");
-      }
-      return json.expense;
-    },
+    mutationFn: (payload: SaveExpensePayload) => upsertExpenseViaApi(tripId, "PATCH", payload),
     onMutate: async (payload) => {
       const shares = computeClientSharesOrThrow(payload);
       await queryClient.cancelQueries({ queryKey: tripKeys.detail(tripId) });
@@ -280,6 +130,7 @@ export function useUpdateExpenseMutation(tripId: string) {
   });
 }
 
+/** Soft-deletes an expense using compare-and-swap version locking so edits by peers aren't wiped silently. */
 export function useDeleteExpenseMutation(tripId: string) {
   const queryClient = useQueryClient();
 

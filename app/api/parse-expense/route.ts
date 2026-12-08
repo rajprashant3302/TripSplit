@@ -4,14 +4,15 @@ import { z } from "zod";
 import { isServerAiEnabled } from "@/lib/ai/config";
 import { parseNaturalExpense, type ParsedNaturalExpense } from "@/lib/ai/nlp-expense-parser";
 import { parseRupeesToPaise } from "@/lib/expenses/amount";
+import { checkRateLimit, getClientIp, rateLimitResponse, sanitizeText } from "@/lib/security";
 
 const requestSchema = z.object({
-  text: z.string().trim().min(2).max(240),
+  text: z.string().trim().transform(sanitizeText).pipe(z.string().min(2).max(240)),
   members: z
     .array(
       z.object({
         id: z.string().min(1).max(80),
-        name: z.string().trim().min(1).max(80),
+        name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(80)),
       })
     )
     .max(50),
@@ -19,7 +20,7 @@ const requestSchema = z.object({
 });
 
 const llmExpenseSchema = z.object({
-  title: z.string().trim().min(1).max(80).nullable(),
+  title: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(80)).nullable(),
   amountRupees: z.number().positive().max(10_000_000).nullable(),
   category: z.enum(["stay", "food", "transport", "activities", "shopping", "other"]).nullable(),
   paidByMemberId: z.string().nullable(),
@@ -29,26 +30,6 @@ const llmExpenseSchema = z.object({
 const GEMINI_TIMEOUT_MS = 6_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
-
-const rateBucket = new Map<string, { count: number; resetAt: number }>();
-
-function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") ?? "local";
-}
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBucket.get(ip);
-  if (!entry || entry.resetAt <= now) {
-    rateBucket.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  if (entry.count >= RATE_MAX_REQUESTS) return true;
-  entry.count += 1;
-  return false;
-}
 
 async function enhanceWithGemini(
   text: string,
@@ -115,11 +96,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "AI features are disabled." }, { status: 404 });
   }
 
-  const ip = getClientIp(request);
-  if (isRateLimited(ip)) {
-    return NextResponse.json(
-      { error: "Too many parse requests. Please wait a minute." },
-      { status: 429 }
+  const limit = checkRateLimit({
+    namespace: "parse-expense",
+    key: getClientIp(request),
+    windowMs: RATE_WINDOW_MS,
+    maxRequests: RATE_MAX_REQUESTS,
+  });
+  if (!limit.allowed) {
+    return rateLimitResponse(
+      "Too many parse requests. Please wait a minute.",
+      limit.retryAfterSeconds
     );
   }
 

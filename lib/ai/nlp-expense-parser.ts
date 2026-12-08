@@ -250,7 +250,7 @@ function matchMembersInSegment(segment: string, members: NlpMemberOption[]): Nlp
   return matched;
 }
 
-export function inferCategoryFromText(text: string): DbExpenseCategory | null {
+function inferCategoryFromText(text: string): DbExpenseCategory | null {
   const normalized = ` ${normalizeText(text)} `;
   for (const entry of CATEGORY_KEYWORDS) {
     for (const kw of entry.keywords) {

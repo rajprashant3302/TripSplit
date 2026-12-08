@@ -7,6 +7,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { safeExternalHref } from "@/lib/security";
 
 export interface ShareTripCardProps {
   tripId: string;
@@ -32,7 +33,9 @@ export function ShareTripCard({
   const joinPath = `/join/${joinCode}`;
   const fullUrl = origin ? `${origin}${joinPath}` : joinPath;
   const shareText = `Join my trip "${tripName}" on TripSplit! Code: ${joinCode} — ${fullUrl}`;
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  const whatsappUrl = safeExternalHref(`https://wa.me/?text=${encodeURIComponent(shareText)}`, [
+    "https:",
+  ]);
 
   const handleCopy = async () => {
     try {

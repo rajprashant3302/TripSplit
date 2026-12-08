@@ -181,6 +181,25 @@ export function SettlementGraph({ members, transfers, netsByMemberId }: Settleme
             </g>
           ))}
         </svg>
+        <table className="sr-only">
+          <caption>Recommended settlement transfers</caption>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>To</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transfers.map((t, idx) => (
+              <tr key={idx}>
+                <td>{posById.get(t.from)?.member.name ?? t.from}</td>
+                <td>{posById.get(t.to)?.member.name ?? t.to}</td>
+                <td>{formatPaiseToINR(t.amountMinor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

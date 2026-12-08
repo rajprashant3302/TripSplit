@@ -64,14 +64,14 @@ export async function GET() {
       },
       { status: supabaseReachable ? 200 : 503 }
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       {
         ok: false,
         status: "error",
         service: "tripsplit",
         timestamp: new Date().toISOString(),
-        error: err instanceof Error ? err.message : "Health check failed",
+        error: "Health check failed",
       },
       { status: 503 }
     );

@@ -10,8 +10,8 @@ import {
 } from "./types";
 
 /**
- * Deterministic 32-bit FNV-1a string hash used to rotate remainder paise
- * so the same member does not always absorb rounding leftovers.
+ * Computes a deterministic FNV-1a offset seed so unequal rounding pennies rotate fairly across
+ * expenses rather than persistently penalizing the first or last traveler alphabetically.
  */
 export function hashSeed(seed: string): number {
   let hash = 0x811c9dc5;
@@ -27,9 +27,8 @@ function uniqueSortedIds(ids: readonly string[]): string[] {
 }
 
 /**
- * Splits `totalMinor` equally across `memberIds` in integer minor units using
- * largest-remainder rounding. Leftover minor units (totalMinor % n) are distributed
- * one per member starting at a deterministic rotating offset derived from `hashSeed(seed)`.
+ * Allocates `totalMinor` strictly in integer paise so divided amounts always reconstruct the exact
+ * rupee total (`sum === totalMinor`) with at most 1 paisa variance across members.
  */
 export function splitEqual(
   totalMinor: number,
@@ -66,8 +65,7 @@ export function splitEqual(
 }
 
 /**
- * Validates exact integer minor-unit shares:
- * succeeds only if every share is a non-negative integer and the sum equals `totalMinor`.
+ * Guards manually edited exact splits against penny drift or negative shares before persistence.
  */
 export function validateExact(
   totalMinor: number,
@@ -115,10 +113,8 @@ export function validateExact(
 }
 
 /**
- * Computes validated expense shares for a trip expense.
- * - For `actual` expenses, checks member eligibility (`isEligible`).
- *   Non-admins including ineligible members receive an error; admins force-include them (`forced: true`).
- * - For `planned` expenses, uses the explicit `participants` list regardless of join/leave dates.
+ * Single authoritative entry point shared by browser previews and `/api/expenses` so eligibility,
+ * admin force-overrides, and rounding never diverge between client and Postgres.
  */
 export function buildShares(
   expense: Expense,

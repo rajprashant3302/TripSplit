@@ -49,6 +49,7 @@ import {
   type SettlementRow,
 } from "@/lib/queries/trips";
 import { cn } from "@/lib/utils";
+import { safeExternalHref } from "@/lib/security";
 
 function buildUpiUri(upiId: string, receiverName: string, amountMinor: number): string {
   const am = (Math.abs(Math.trunc(amountMinor)) / 100).toFixed(2);
@@ -526,7 +527,7 @@ export default function TripSettlementPage() {
 
               <div className="flex w-full flex-col gap-2 sm:flex-row">
                 <Button asChild className="flex-1">
-                  <a href={qrModal.upiUri}>
+                  <a href={safeExternalHref(qrModal.upiUri, ["upi:"])}>
                     <Smartphone className="h-4 w-4" />
                     Open UPI App
                   </a>

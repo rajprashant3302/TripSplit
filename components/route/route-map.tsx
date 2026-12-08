@@ -9,6 +9,7 @@ import { MapPinOff, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StopRow } from "@/lib/queries/trips";
 import { buildLegPolylines } from "@/lib/route/map-geometry";
+import { escapeHtml } from "@/lib/security";
 
 export interface RouteMapProps {
   stops: readonly StopRow[];
@@ -16,14 +17,6 @@ export interface RouteMapProps {
   onSelectStop: (stopId: string) => void;
   isDragging?: boolean;
   className?: string;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 /**

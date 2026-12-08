@@ -1,7 +1,15 @@
 "use server";
 
+import { z } from "zod";
+
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+const createDemoOptionsSchema = z
+  .object({
+    reset: z.boolean().optional(),
+  })
+  .optional();
 
 export interface CreateDemoTripResult {
   rajasthanTripId: string;
@@ -14,6 +22,12 @@ export interface CreateDemoTripResult {
  * "Rajasthan Trip" and "Cycle Test" demo workspaces for the current visitor as Aman (admin).
  */
 export async function createDemoTrip(options?: { reset?: boolean }): Promise<CreateDemoTripResult> {
+  const parsedOptions = createDemoOptionsSchema.safeParse(options);
+  if (!parsedOptions.success) {
+    throw new Error("Invalid demo provisioning parameters.");
+  }
+  const reset = Boolean(parsedOptions.data?.reset);
+
   if (!isSupabaseConfigured()) {
     throw new Error("Supabase environment variables are not configured.");
   }
@@ -42,7 +56,7 @@ export async function createDemoTrip(options?: { reset?: boolean }): Promise<Cre
   }
 
   const { data, error } = await supabase.rpc("seed_demo_trips", {
-    p_reset: Boolean(options?.reset),
+    p_reset: reset,
   });
 
   if (error) {

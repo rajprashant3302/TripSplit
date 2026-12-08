@@ -17,9 +17,8 @@ function getDayFormatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 /**
- * Converts an ISO 8601 date or timestamp into a YYYY-MM-DD calendar day string
- * in the specified IANA timezone (defaulting to UTC).
- * Date-only strings like "2026-12-04" are preserved as that calendar day in UTC.
+ * Converts timestamps to a trip-local `YYYY-MM-DD` calendar day so travelers across timezones
+ * never get charged for the wrong calendar day due to UTC rollover.
  */
 export function toCalendarDay(isoDate: string, timeZone = "UTC"): string {
   const timestamp = Date.parse(isoDate);
@@ -30,9 +29,9 @@ export function toCalendarDay(isoDate: string, timeZone = "UTC"): string {
 }
 
 /**
- * Checks whether a member is eligible for an actual expense at `spentAt`:
- * - Member joined on or before the expense's calendar day (in `timeZone`, default UTC).
- * - Member has not left yet, or `spentAt < leftAt` strictly by timestamp.
+ * Enforces TripSplit's asymmetric mid-trip join & exit fairness policy:
+ * joining grants calendar-day inclusion (`joinedDay <= expenseDay`) whereas leaving
+ * freezes future charges at the exact departure timestamp (`spentMs < leftMs`).
  */
 export function isEligible(
   member: Pick<Member, "joinedAt" | "leftAt">,

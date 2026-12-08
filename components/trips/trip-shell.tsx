@@ -33,6 +33,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { AppShell, ErrorState, SkeletonCard, type NavItem } from "@/components/ui-kit";
+import { useOnlineStatus } from "@/hooks";
+import { CONFLICT_TOAST_DURATION_MS } from "@/lib/constants";
 import { clearDemoProgress } from "@/lib/demo/guide";
 import { useTripDetailQuery } from "@/lib/queries/trips";
 import {
@@ -91,19 +93,8 @@ export function TripShell({ children }: { children: React.ReactNode }) {
   const [editingExpense, setEditingExpense] = React.useState<ExpenseWithShares | null>(null);
   const [conflictToReview, setConflictToReview] = React.useState<ConflictDetails | null>(null);
   const [resettingDemo, setResettingDemo] = React.useState(false);
-  const [isOffline, setIsOffline] = React.useState(false);
-
-  React.useEffect(() => {
-    setIsOffline(!navigator.onLine);
-    const goOffline = () => setIsOffline(true);
-    const goOnline = () => setIsOffline(false);
-    window.addEventListener("offline", goOffline);
-    window.addEventListener("online", goOnline);
-    return () => {
-      window.removeEventListener("offline", goOffline);
-      window.removeEventListener("online", goOnline);
-    };
-  }, []);
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
 
   const handleResetDemo = React.useCallback(async () => {
     setResettingDemo(true);
@@ -127,7 +118,7 @@ export function TripShell({ children }: { children: React.ReactNode }) {
         label: "Review changes",
         onClick: () => setConflictToReview(details),
       },
-      duration: 8000,
+      duration: CONFLICT_TOAST_DURATION_MS,
     });
   }, []);
 

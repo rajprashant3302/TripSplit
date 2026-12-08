@@ -49,18 +49,12 @@ import {
   SkeletonCard,
 } from "@/components/ui-kit";
 import { toCalendarDay } from "@/lib/engine";
+import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import { EXPENSE_CATEGORIES, getCategoryMeta } from "@/lib/expenses/amount";
 import { ExpenseConflictError, useDeleteExpenseMutation } from "@/lib/queries/expenses";
 import { useTripDetailQuery, type MemberRow } from "@/lib/queries/trips";
 import type { DbExpenseCategory } from "@/lib/supabase/database.types";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  return (
-    (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")
-  ).toUpperCase();
-}
+import { getInitials } from "@/lib/utils";
 
 export default function TripExpensesPage() {
   const params = useParams<{ id: string }>();
@@ -78,7 +72,7 @@ export default function TripExpensesPage() {
   const data = tripQuery.data;
   const members = React.useMemo(() => data?.members ?? [], [data?.members]);
   const expenses = React.useMemo(() => data?.expenses ?? [], [data?.expenses]);
-  const timeZone = data?.trip.timezone || "Asia/Kolkata";
+  const timeZone = data?.trip.timezone || DEFAULT_TIMEZONE;
   const isClosed = data?.trip.status === "closed";
 
   const memberById = React.useMemo(() => {

@@ -218,7 +218,11 @@ export default function AuthPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-3xl px-4 py-8 focus:outline-none"
+      >
         {loading ? (
           <div className="space-y-4">
             <SkeletonCard variant="card" />

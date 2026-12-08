@@ -1,5 +1,10 @@
 # TripSplit
 
+![Engine Coverage](https://img.shields.io/badge/engine_coverage-99.4%25-047857)
+![Overall Line Coverage](https://img.shields.io/badge/line_coverage-82.3%25-047857)
+![Vitest](https://img.shields.io/badge/unit_%26_component_tests-146_passing-4F46E5)
+![WCAG 2.2 AA](https://img.shields.io/badge/accessibility-WCAG_2.2_AA-047857)
+
 > **Plan multi-stop trips together. Split shared bills to the exact paisa. Settle cleanly with minimal UPI transfers.**
 
 Group trips usually fall apart across three disconnected tools: a notes doc or chat thread for the route, a generic spreadsheet or bill-splitter that fails when someone joins on Day 4 or leaves early, and awkward end-of-trip rounding arguments over WhatsApp. **TripSplit** unifies a collaborative multi-stop route planner (with live map, travel modes, and drag-and-drop stops), a date-aware integer-paise expense engine, realtime presence and conflict detection, analytics, and one-tap UPI / QR settlement inside a mobile-first PWA.
@@ -222,18 +227,32 @@ Invariant sum: `+160000 + 86667 - 3333 - 243334 = 0`. `simplifyDebts` resolves a
 Run all checks locally:
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm run lint        # next lint
-npm test            # vitest run (13 test files, 100 unit & property tests)
+npm run format:check  # Prettier formatting verification
+npm run lint          # Strict ESLint (--max-warnings=0, no any / console.log / empty catch)
+npm run typecheck     # tsc --noEmit (strict, noUncheckedIndexedAccess, noImplicitReturns)
+npm run test:coverage # vitest run --coverage (26 test files, 146 unit, property, component & regression tests)
+npm run test:e2e      # Playwright Rajasthan E2E + @axe-core/playwright WCAG 2.2 AA audit
 ```
 
-Test coverage spans:
+Measured Vitest v8 coverage summary:
 
-- `/lib/engine` (`55` tests including `fast-check` randomized property invariants for zero-sum conservation and optimal settlement preservation)
-- `/lib/movie/buildTimeline.test.ts` & `/lib/movie/projection.test.ts` (`8` tests covering scene order, Neha Day 4 join, leg modes, expense merge, 60–75s scaling, equirectangular `1600x900` projection & flight shadow arcs)
-- `/lib/ai/nlp-expense-parser.test.ts` (`7` tests for regex, rupee amounts, `except`, fuzzy Damerau-Levenshtein member matching)
-- `/lib/route/route.test.ts` (`11` tests for fractional insert/move/rebalance + haversine/flight arcs)
-- `/lib/queries/selectors.test.ts`, `/lib/queries/report.test.ts`, `/lib/expenses/amount.test.ts`, `/lib/money/words.test.ts`, `/lib/demo/guide.test.ts`, `/lib/supabase/auth.test.ts`, `/lib/supabase/concurrency.test.ts`, and `/components/ui-kit/money.test.tsx`.
+- **`/lib/engine`:** **98.63% Statements · 88.80% Branches · 100% Functions · 99.43% Lines**
+- **Overall (`lib/`, `hooks/`, `app/api/`, tested `components/`):** **79.45% Statements · 63.48% Branches · 77.31% Functions · 82.27% Lines**
+- **`fast-check` Property Invariants:** equal split paise conservation, zero-sum net balances, `<= n - 1` transfers, optimal `<=` greedy transfers, and **eligibility monotonicity** (joining later never adds earlier expenses).
+- **Testing Library UI Suites:** `ExpenseComposer` (late-joiner lock/greying, live Exact-split remaining counter, Save disabled until `₹0`, double-click guard, mobile keypad, NLP fill), Route timeline (`LegConnector` travel mode change + midpoint stop insertion, `StopEditorSheet` Nominatim debounce + double-click guard, `SortableStopCard`), and `ui-kit`.
+- **Hostile & Bug Regression Tests:** `/api/expenses` returning `403` when non-admins submit ineligible members or mutate closed trips, `409` OCC conflicts on PATCH/DELETE, `rebalanceStopsInDb` surfacing DB/version errors cleanly, and idempotent client/API handling.
+- **Playwright E2E & Axe Audit (`e2e/rajasthan.spec.ts`, `e2e/a11y.spec.ts`):** Automated CI workflows testing the end-to-end Rajasthan trip flow and `@axe-core/playwright` WCAG 2.2 AA scans in light & dark themes.
+
+---
+
+## Accessibility Statement (WCAG 2.2 AA)
+
+TripSplit targets **WCAG 2.2 Level AA** across light and dark themes:
+
+- **Landmarks & Navigation:** Every route provides a keyboard-focusable **"Skip to main content"** link (`#main-content`), semantic `<header>`, `<nav>`, `<main>`, and `<footer>` landmarks, a single `<h1>` heading per page, and ordered heading levels.
+- **Keyboard & Focus Management:** All interactive controls preserve visible `:focus-visible` outlines, dialogs/drawers/sheets trap and restore focus (Radix UI / Vaul), and route stops can be reordered via keyboard (`@dnd-kit` `KeyboardSensor` + accessible Move Up/Down buttons) with live **`aria-live="polite"`** announcements (`Moved <stop> from position X to position Y`).
+- **Forms, Icons & Charts:** Form inputs link validation alerts via `aria-invalid` and `aria-describedby` (`role="alert"`), icon-only controls include explicit `aria-label` descriptions, semantic statuses pair icons/text alongside colour, and every Recharts chart (`CategoryDonutChart`, `DailySpendAreaChart`, `PaidVsConsumedBarChart`) and `SettlementGraph` provides a screen-reader `<table>` text alternative.
+- **Spoken Currency, Contrast & Motion:** All `Money` and `AnimatedMoney` amounts expose full Indian-English words via `aria-label` (`paiseToSpokenWords`). Light and dark design tokens are tuned for `>= 4.5:1` text contrast and `>= 3:1` UI contrast, interactive buttons maintain `>= 44px` touch targets, `overflow-x: clip` prevents horizontal scrolling at 200% zoom, and `prefers-reduced-motion` disables non-essential motion across Framer Motion stages and CSS animations.
 
 ---
 

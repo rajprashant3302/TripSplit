@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format } from "date-fns";
 
+import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import {
   categoryTotals,
   computeBalances,
@@ -7,154 +8,31 @@ import {
   perPersonConsumption,
   simplifyDebtsOptimal,
   toCalendarDay,
-  type Expense as EngineExpense,
-  type Member as EngineMember,
-  type Transfer,
 } from "@/lib/engine";
 import { getCategoryMeta } from "@/lib/expenses/amount";
-import type { DbExpenseCategory } from "@/lib/supabase/database.types";
+import type { DbExpenseCategory, MemberRow, StopRow, TripRow } from "@/types";
+import { buildTripReportCsv } from "./report-csv";
+import {
+  buildPreCloseChecklist,
+  toEngineInputs,
+  type CategorySlice,
+  type DailySpendPoint,
+  type PersonReportRow,
+  type PreCloseChecklist,
+  type TripInsights,
+  type TripReportData,
+} from "./report-helpers";
 import type { ExpenseWithShares } from "./selectors";
-import type { MemberRow, StopRow, TripRow } from "./trips";
 
-export interface CategorySlice {
-  category: DbExpenseCategory;
-  label: string;
-  color: string;
-  amountMinor: number;
-  percentage: number;
-}
-
-export interface DailySpendPoint {
-  day: string;
-  label: string;
-  amountMinor: number;
-  topExpenseTitle: string | null;
-  topExpenseMinor: number;
-}
-
-export interface PersonReportRow {
-  member: MemberRow;
-  paidMinor: number;
-  consumedMinor: number;
-  netMinor: number;
-  dailySparkline: number[];
-}
-
-export interface PreCloseChecklist {
-  membersWithoutUpi: MemberRow[];
-  forcedExpenses: ExpenseWithShares[];
-  plannedExpenses: ExpenseWithShares[];
-  plannedTotalMinor: number;
-  hasWarnings: boolean;
-}
-
-export interface TripInsights {
-  biggestExpense: {
-    title: string;
-    amountMinor: number;
-    payerName: string;
-    day: string;
-  } | null;
-  topSpender: {
-    memberName: string;
-    consumedMinor: number;
-  } | null;
-  costliestDay: {
-    day: string;
-    label: string;
-    amountMinor: number;
-  } | null;
-  topCategory: CategorySlice | null;
-  mostGenerousPayer: {
-    memberName: string;
-    paidMinor: number;
-    netMinor: number;
-  } | null;
-}
-
-export interface TripReportData {
-  kpis: {
-    totalTripCostMinor: number;
-    perPersonAverageMinor: number;
-    expenseCount: number;
-    daysCount: number;
-    stopsCount: number;
-  };
-  people: PersonReportRow[];
-  categories: CategorySlice[];
-  dailyTrend: DailySpendPoint[];
-  settlements: Transfer[];
-  insights: TripInsights;
-  checklist: PreCloseChecklist;
-}
-
-function toEngineInputs(
-  members: readonly MemberRow[],
-  expenses: readonly ExpenseWithShares[]
-): {
-  engineMembers: EngineMember[];
-  actualExpenses: ExpenseWithShares[];
-  engineExpenses: EngineExpense[];
-} {
-  const engineMembers: EngineMember[] = members.map((m) => ({
-    id: m.id,
-    name: m.name,
-    joinedAt: m.joined_at,
-    leftAt: m.left_at,
-    role: m.role,
-  }));
-
-  const actualExpenses = expenses.filter((e) => e.kind === "actual" && !e.deleted_at);
-  const engineExpenses: EngineExpense[] = actualExpenses.map((exp) => {
-    const shares = exp.expense_shares ?? [];
-    return {
-      id: exp.id,
-      amountMinor: exp.amount_minor,
-      spentAt: exp.spent_at,
-      paidBy: exp.paid_by,
-      splitType: exp.split_type,
-      kind: exp.kind,
-      participants: shares.map((s) => s.member_id),
-      exact:
-        exp.split_type === "exact"
-          ? shares.reduce<Record<string, number>>((acc, s) => {
-              acc[s.member_id] = s.share_minor;
-              return acc;
-            }, {})
-          : undefined,
-      forced: shares.filter((s) => s.forced).map((s) => s.member_id),
-      category: exp.category,
-    };
-  });
-
-  return { engineMembers, actualExpenses, engineExpenses };
-}
-
-/**
- * Computes the admin pre-close checklist flags using pure trip/member/expense state.
- */
-export function buildPreCloseChecklist(
-  members: readonly MemberRow[],
-  expenses: readonly ExpenseWithShares[]
-): PreCloseChecklist {
-  const membersWithoutUpi = members.filter(
-    (m) => !m.left_at && (!m.upi_id || m.upi_id.trim() === "")
-  );
-  const forcedExpenses = expenses.filter(
-    (e) => !e.deleted_at && e.kind === "actual" && e.expense_shares.some((s) => s.forced)
-  );
-  const plannedExpenses = expenses.filter((e) => !e.deleted_at && e.kind === "planned");
-  const plannedTotalMinor = plannedExpenses.reduce((s, e) => s + e.amount_minor, 0);
-
-  return {
-    membersWithoutUpi,
-    forcedExpenses,
-    plannedExpenses,
-    plannedTotalMinor,
-    hasWarnings:
-      membersWithoutUpi.length > 0 || forcedExpenses.length > 0 || plannedExpenses.length > 0,
-  };
-}
+export { buildPreCloseChecklist, buildTripReportCsv };
+export type {
+  CategorySlice,
+  DailySpendPoint,
+  PersonReportRow,
+  PreCloseChecklist,
+  TripInsights,
+  TripReportData,
+};
 
 /**
  * Derives the complete deterministic analysis report exclusively from `/lib/engine`.
@@ -165,7 +43,7 @@ export function buildTripReport(
   stops: readonly StopRow[],
   expenses: readonly ExpenseWithShares[]
 ): TripReportData {
-  const timeZone = trip.timezone || "Asia/Kolkata";
+  const timeZone = trip.timezone || DEFAULT_TIMEZONE;
   const { engineMembers, actualExpenses, engineExpenses } = toEngineInputs(members, expenses);
 
   const balancesById = computeBalances(engineExpenses, engineMembers, { timeZone });
@@ -188,7 +66,6 @@ export function buildTripReport(
     daysCount = Math.max(1, differenceInCalendarDays(end, start) + 1);
   }
 
-  // Category slices
   const categories: CategorySlice[] = Object.entries(catTotalsMap)
     .map(([catKey, amountMinor]) => {
       const cat = catKey as DbExpenseCategory;
@@ -205,7 +82,6 @@ export function buildTripReport(
     })
     .sort((a, b) => b.amountMinor - a.amountMinor);
 
-  // Top expense per calendar day
   const topExpenseByDay = new Map<string, { title: string; amountMinor: number }>();
   for (const exp of actualExpenses) {
     const day = toCalendarDay(exp.spent_at, timeZone);
@@ -226,7 +102,6 @@ export function buildTripReport(
     };
   });
 
-  // Daily personal consumption sparkline per member aligned to `dayKeys`
   const memberDaySpend = new Map<string, Map<string, number>>();
   for (const m of members) memberDaySpend.set(m.id, new Map());
   for (const exp of actualExpenses) {
@@ -255,23 +130,19 @@ export function buildTripReport(
     })
     .sort((a, b) => b.paidMinor - a.paidMinor || b.consumedMinor - a.consumedMinor);
 
-  // Deterministic insights
   const memberById = new Map(members.map((m) => [m.id, m]));
   const biggestExpRow = actualExpenses.reduce<ExpenseWithShares | null>(
     (best, cur) => (!best || cur.amount_minor > best.amount_minor ? cur : best),
     null
   );
-
   const topSpenderEntry = people.reduce<PersonReportRow | null>(
     (best, cur) => (!best || cur.consumedMinor > best.consumedMinor ? cur : best),
     null
   );
-
   const costliestDayPoint = dailyTrend.reduce<DailySpendPoint | null>(
     (best, cur) => (!best || cur.amountMinor > best.amountMinor ? cur : best),
     null
   );
-
   const mostGenerousRow = people.reduce<PersonReportRow | null>((best, cur) => {
     if (!best) return cur;
     if (cur.netMinor !== best.netMinor) return cur.netMinor > best.netMinor ? cur : best;
@@ -327,100 +198,4 @@ export function buildTripReport(
     insights,
     checklist,
   };
-}
-
-function escapeCsvCell(value: string | number): string {
-  const s = String(value);
-  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
-function minorToDecimalRupees(minor: number): string {
-  const sign = minor < 0 ? "-" : "";
-  const abs = Math.abs(Math.trunc(minor));
-  const r = Math.floor(abs / 100);
-  const p = abs % 100;
-  return `${sign}${r}.${String(p).padStart(2, "0")}`;
-}
-
-/**
- * Generates a clean multi-section CSV export (Summary, Balances, Settlements, Expenses)
- * formatted from integer minor units without floating-point arithmetic.
- */
-export function buildTripReportCsv(
-  trip: TripRow,
-  members: readonly MemberRow[],
-  expenses: readonly ExpenseWithShares[],
-  report: TripReportData
-): string {
-  const memberById = new Map(members.map((m) => [m.id, m.name]));
-  const lines: string[] = [];
-
-  lines.push(
-    ["Trip", trip.name, "Code", trip.join_code, "Status", trip.status].map(escapeCsvCell).join(",")
-  );
-  lines.push(
-    [
-      "Total Spent (INR)",
-      minorToDecimalRupees(report.kpis.totalTripCostMinor),
-      "Per-Person Avg (INR)",
-      minorToDecimalRupees(report.kpis.perPersonAverageMinor),
-    ]
-      .map(escapeCsvCell)
-      .join(",")
-  );
-  lines.push("");
-
-  lines.push("Per-Person Summary");
-  lines.push("Member,Paid (INR),Consumed (INR),Net (INR)");
-  for (const row of report.people) {
-    lines.push(
-      [
-        row.member.name,
-        minorToDecimalRupees(row.paidMinor),
-        minorToDecimalRupees(row.consumedMinor),
-        minorToDecimalRupees(row.netMinor),
-      ]
-        .map(escapeCsvCell)
-        .join(",")
-    );
-  }
-  lines.push("");
-
-  lines.push("Recommended Settlements");
-  lines.push("From,To,Amount (INR)");
-  for (const t of report.settlements) {
-    lines.push(
-      [
-        memberById.get(t.from) ?? t.from,
-        memberById.get(t.to) ?? t.to,
-        minorToDecimalRupees(t.amountMinor),
-      ]
-        .map(escapeCsvCell)
-        .join(",")
-    );
-  }
-  lines.push("");
-
-  lines.push("Expenses");
-  lines.push("Date,Title,Category,Kind,Paid By,Amount (INR),Split Type");
-  for (const exp of expenses.filter((e) => !e.deleted_at)) {
-    lines.push(
-      [
-        exp.spent_at,
-        exp.title,
-        exp.category,
-        exp.kind,
-        memberById.get(exp.paid_by) ?? exp.paid_by,
-        minorToDecimalRupees(exp.amount_minor),
-        exp.split_type,
-      ]
-        .map(escapeCsvCell)
-        .join(",")
-    );
-  }
-
-  return lines.join("\n");
 }

@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { AvatarStack } from "@/components/ui-kit";
 import { LANDING_CONTENT } from "@/content/landing";
 import { useMyTripsQuery } from "@/lib/queries/trips";
+import { serializeSafeJsonLd } from "@/lib/security";
 import { cn } from "@/lib/utils";
 
 const LandingBelowFold = dynamic(() => import("@/components/landing/landing-below-fold"), {
@@ -145,12 +146,12 @@ export default function LandingPage() {
         {/* Structured Data for Search & Sharing */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(SOFTWARE_APP_JSON_LD) }}
+          dangerouslySetInnerHTML={{ __html: serializeSafeJsonLd(SOFTWARE_APP_JSON_LD) }}
         />
 
         <LandingNavbar onOpenJoinDialog={() => setJoinOpen(true)} />
 
-        <main className="pb-20 md:pb-0">
+        <main id="main-content" tabIndex={-1} className="pb-20 focus:outline-none md:pb-0">
           {/* Above-the-Fold Hero: Mesh gradient + dotted-map pattern + subtle SVG grain */}
           <section
             aria-labelledby="hero-heading"

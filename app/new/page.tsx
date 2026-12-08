@@ -215,7 +215,11 @@ export default function NewTripWizardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-2xl px-4 py-6 focus:outline-none sm:py-10"
+      >
         {createdTrip ? (
           <div className="space-y-5">
             <div className="rounded-sheet border border-positive/30 bg-positive/10 p-4 text-sm">
@@ -277,10 +281,18 @@ export default function NewTripWizardPage() {
                     id="wizard-name"
                     placeholder="e.g. Rajasthan Road Trip"
                     value={name}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    aria-describedby={fieldErrors.name ? "wizard-name-error" : undefined}
                     onChange={(e) => setName(e.target.value)}
                   />
                   {fieldErrors.name ? (
-                    <p className="text-xs font-medium text-negative">{fieldErrors.name}</p>
+                    <p
+                      id="wizard-name-error"
+                      role="alert"
+                      className="text-xs font-medium text-negative"
+                    >
+                      {fieldErrors.name}
+                    </p>
                   ) : null}
                 </div>
 
@@ -410,10 +422,18 @@ export default function NewTripWizardPage() {
                     id="wizard-origin"
                     placeholder="e.g. Jaipur"
                     value={origin}
+                    aria-invalid={Boolean(fieldErrors.origin)}
+                    aria-describedby={fieldErrors.origin ? "wizard-origin-error" : undefined}
                     onChange={(e) => setOrigin(e.target.value)}
                   />
                   {fieldErrors.origin ? (
-                    <p className="text-xs font-medium text-negative">{fieldErrors.origin}</p>
+                    <p
+                      id="wizard-origin-error"
+                      role="alert"
+                      className="text-xs font-medium text-negative"
+                    >
+                      {fieldErrors.origin}
+                    </p>
                   ) : null}
                 </div>
 
@@ -423,10 +443,20 @@ export default function NewTripWizardPage() {
                     id="wizard-destination"
                     placeholder="e.g. Udaipur"
                     value={destination}
+                    aria-invalid={Boolean(fieldErrors.destination)}
+                    aria-describedby={
+                      fieldErrors.destination ? "wizard-destination-error" : undefined
+                    }
                     onChange={(e) => setDestination(e.target.value)}
                   />
                   {fieldErrors.destination ? (
-                    <p className="text-xs font-medium text-negative">{fieldErrors.destination}</p>
+                    <p
+                      id="wizard-destination-error"
+                      role="alert"
+                      className="text-xs font-medium text-negative"
+                    >
+                      {fieldErrors.destination}
+                    </p>
                   ) : null}
                 </div>
 
@@ -441,7 +471,7 @@ export default function NewTripWizardPage() {
                           if (!origin.trim()) setOrigin(city.name);
                           else setDestination(city.name);
                         }}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-pill border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-secondary"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-pill border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-secondary"
                       >
                         <MapPin className="h-3 w-3 text-primary" />
                         {city.name}
@@ -480,10 +510,20 @@ export default function NewTripWizardPage() {
                     id="wizard-creator-name"
                     placeholder="e.g. Aman"
                     value={creatorName}
+                    aria-invalid={Boolean(fieldErrors.creatorName)}
+                    aria-describedby={
+                      fieldErrors.creatorName ? "wizard-creator-name-error" : undefined
+                    }
                     onChange={(e) => setCreatorName(e.target.value)}
                   />
                   {fieldErrors.creatorName ? (
-                    <p className="text-xs font-medium text-negative">{fieldErrors.creatorName}</p>
+                    <p
+                      id="wizard-creator-name-error"
+                      role="alert"
+                      className="text-xs font-medium text-negative"
+                    >
+                      {fieldErrors.creatorName}
+                    </p>
                   ) : null}
                 </div>
 

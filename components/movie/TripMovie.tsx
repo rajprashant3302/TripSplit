@@ -1,3 +1,10 @@
+/**
+ * @module components/movie/TripMovie
+ *
+ * Architecture: Coordinates deterministic storyboard compilation (`buildTimeline`), real Leaflet
+ * India camera choreography (`MovieLeafletMap`), illustrated full-screen scenario cards
+ * (`MovieSceneStage`), and optional WebM tab-capture export over a shared `useMoviePlayback` rAF clock.
+ */
 "use client";
 
 import * as React from "react";
@@ -27,6 +34,9 @@ import {
 } from "@/components/movie/MovieSceneStage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useMoviePlayback } from "@/hooks";
+import { DEFAULT_AVATAR_COLORS } from "@/lib/constants";
+import { formatClockMs } from "@/lib/date";
 import { buildTimeline, type BuildTimelineInput, type Scene } from "@/lib/movie/buildTimeline";
 import { cn } from "@/lib/utils";
 
@@ -40,15 +50,10 @@ const MovieLeafletMap = dynamic(() => import("@/components/movie/MovieLeafletMap
 });
 
 export interface TripMovieProps extends BuildTimelineInput {
-  /** Optional prebuilt timeline scenes (otherwise built deterministically via buildTimeline). */
   scenes?: Scene[];
-  /** Total spent in integer minor units (passed from /lib/engine, never recomputed). */
   totalSpentMinor?: number;
-  /** Total planned costs in integer minor units (passed from /lib/engine). */
   plannedTotalMinor?: number;
-  /** Pre-computed member balances from /lib/engine for the detailed summary outro. */
   memberBalances?: MemberBalanceSummaryItem[];
-  /** Auto-start playback when mounted (defaults to false unless requested). */
   autoPlay?: boolean;
   className?: string;
 }
@@ -62,61 +67,7 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
   other: { label: "Other", color: "#64748B" },
 };
 
-const DEFAULT_MEMBER_COLORS = ["#4F46E5", "#FF6B4A", "#10B981", "#F59E0B", "#0EA5E9", "#EC4899"];
-
-function formatClock(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
-}
-
-function playSoftSceneChime(sceneType: Scene["type"]) {
-  if (typeof window === "undefined") return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const freqMap: Record<Scene["type"], number> = {
-      intro: 523.25,
-      travel: 392.0,
-      arrive: 587.33,
-      expense: 440.0,
-      join: 659.25,
-      leave: 349.23,
-      settle: 523.25,
-      outro: 783.99,
-    };
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freqMap[sceneType] ?? 440, ctx.currentTime);
-    gain.gain.setValueAtTime(0.035, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.17);
-    osc.onended = () => {
-      void ctx.close();
-    };
-  } catch {
-    // Ignore WebAudio restrictions cleanly
-  }
-}
-
-interface TimedScene {
-  scene: Scene;
-  index: number;
-  startMs: number;
-  endMs: number;
-}
-
+/** Interactive trip recap video player backed by deterministic timeline scenes and Leaflet maps. */
 export function TripMovie({
   trip,
   members,
@@ -143,23 +94,31 @@ export function TripMovie({
     [prebuiltScenes, trip, members, stops, expenses, settlements]
   );
 
-  // Cumulative timing windows so any currentMs maps O(n) cleanly to scene + progress
-  const { timedScenes, totalDurationMs } = React.useMemo(() => {
-    let cursor = 0;
-    const rows: TimedScene[] = timeline.map((scene, index) => {
-      const startMs = cursor;
-      const endMs = cursor + Math.max(250, scene.durationMs);
-      cursor = endMs;
-      return { scene, index, startMs, endMs };
-    });
-    return { timedScenes: rows, totalDurationMs: Math.max(1, cursor) };
-  }, [timeline]);
+  const playback = useMoviePlayback(timeline, autoPlay);
+  const {
+    audioRef,
+    currentMs,
+    totalDurationMs,
+    isPlaying,
+    speed,
+    muted,
+    prefersReducedMotion,
+    activeScene,
+    sceneProgress,
+    setCurrentMs,
+    setIsPlaying,
+    setSpeed,
+    setMuted,
+    handleTogglePlay,
+    handleRestart,
+    handleScrub,
+  } = playback;
 
-  // Pre-render DiceBear 'adventurer' SVG data URIs offline matched to member.color
   const avatarDataByMemberId = React.useMemo(() => {
     const map = new Map<string, { uri: string; color: string; name: string }>();
     members.forEach((member, idx) => {
-      const color = member.color || DEFAULT_MEMBER_COLORS[idx % DEFAULT_MEMBER_COLORS.length]!;
+      const color =
+        member.color || DEFAULT_AVATAR_COLORS[idx % DEFAULT_AVATAR_COLORS.length] || "#4F46E5";
       const bgHex = color.replace(/^#/, "");
       const uri = createAvatar(adventurer, {
         seed: member.name || member.id,
@@ -192,129 +151,17 @@ export function TripMovie({
       .sort((a, b) => b.amountMinor - a.amountMinor);
   }, [expenses]);
 
-  // Single rAF playback state
-  const [currentMs, setCurrentMs] = React.useState(0);
-  const [isPlaying, setIsPlaying] = React.useState(autoPlay);
-  const [speed, setSpeed] = React.useState<1 | 2>(1);
-  const [muted, setMuted] = React.useState(true);
-  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
   const [recording, setRecording] = React.useState(false);
   const [recordFallbackMsg, setRecordFallbackMsg] = React.useState<string | null>(null);
-
-  const lastSceneIdRef = React.useRef<string | null>(null);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
 
-  React.useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!mq) return;
-    setPrefersReducedMotion(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-
-  // Single requestAnimationFrame clock
-  React.useEffect(() => {
-    if (!isPlaying) return;
-
-    let rafId = 0;
-    let lastFrameTime = performance.now();
-
-    const tick = (now: number) => {
-      const dt = Math.min(100, Math.max(0, now - lastFrameTime));
-      lastFrameTime = now;
-
-      setCurrentMs((prev) => {
-        const next = prev + dt * speed;
-        if (next >= totalDurationMs) {
-          setIsPlaying(false);
-          return totalDurationMs;
-        }
-        return next;
-      });
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, speed, totalDurationMs]);
-
-  // Active timed scene + local progress p ∈ [0, 1]
-  const activeEntry = React.useMemo(() => {
-    if (timedScenes.length === 0) return null;
-    return (
-      timedScenes.find((item) => currentMs >= item.startMs && currentMs < item.endMs) ??
-      timedScenes[timedScenes.length - 1]!
-    );
-  }, [timedScenes, currentMs]);
-
-  const activeScene = activeEntry?.scene ?? null;
-
-  const sceneProgress = React.useMemo(() => {
-    if (!activeEntry) return 0;
-    const span = Math.max(1, activeEntry.endMs - activeEntry.startMs);
-    return Math.max(0, Math.min(1, (currentMs - activeEntry.startMs) / span));
-  }, [activeEntry, currentMs]);
-
-  // Sync optional background audio track with Play/Pause and Mute
-  React.useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = muted;
-    audio.volume = 0.25;
-    if (isPlaying && !muted) {
-      void audio.play().catch(() => {
-        // Autoplay policy ignores silently until user gesture
-      });
-    } else {
-      audio.pause();
-    }
-  }, [isPlaying, muted]);
-
-  // Optional soft sound cue + outro celebration on scene transition
-  React.useEffect(() => {
-    if (!activeScene) return;
-    if (lastSceneIdRef.current !== activeScene.id) {
-      if (lastSceneIdRef.current !== null && isPlaying && !muted) {
-        playSoftSceneChime(activeScene.type);
-      }
-      if (activeScene.type === "outro" && isPlaying && !prefersReducedMotion) {
-        void import("canvas-confetti").then(({ default: confetti }) => {
-          confetti({ particleCount: 55, spread: 60, origin: { y: 0.72 } });
-        });
-      }
-      lastSceneIdRef.current = activeScene.id;
-    }
-  }, [activeScene, isPlaying, muted, prefersReducedMotion]);
-
-  // Clean up display capture stream if user stops movie or leaves page
   React.useEffect(() => {
     return () => {
       recorderRef.current?.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
-
-  const handleTogglePlay = () => {
-    if (currentMs >= totalDurationMs) {
-      setCurrentMs(0);
-      setIsPlaying(true);
-      return;
-    }
-    setIsPlaying((p) => !p);
-  };
-
-  const handleRestart = () => {
-    setCurrentMs(0);
-    setIsPlaying(true);
-  };
-
-  const handleScrub = (nextMs: number) => {
-    setCurrentMs(Math.max(0, Math.min(totalDurationMs, nextMs)));
-  };
 
   const handleStopRecording = React.useCallback(() => {
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
@@ -336,9 +183,9 @@ export function TripMovie({
       !navigator.mediaDevices?.getDisplayMedia ||
       typeof MediaRecorder === "undefined"
     ) {
-      const msg =
-        "This browser does not support screen capture export (getDisplayMedia + MediaRecorder). Enjoy the interactive Trip Movie player above instead!";
-      setRecordFallbackMsg(msg);
+      setRecordFallbackMsg(
+        "This browser does not support screen capture export (getDisplayMedia + MediaRecorder). Enjoy the interactive Trip Movie player above instead!"
+      );
       toast.info("Video export unavailable on this browser");
       return;
     }
@@ -396,10 +243,11 @@ export function TripMovie({
       setRecording(true);
       recorder.start(500);
       toast.success("Recording tab — press Stop recording when done!");
-    } catch {
-      const msg =
-        "Screen capture was cancelled or blocked by the browser. Use the built-in player above to watch anytime.";
-      setRecordFallbackMsg(msg);
+    } catch (err) {
+      console.warn("Tab recording dismissed or blocked:", err);
+      setRecordFallbackMsg(
+        "Screen capture was cancelled or blocked by the browser. Use the built-in player above to watch anytime."
+      );
       setRecording(false);
     }
   };
@@ -430,7 +278,6 @@ export function TripMovie({
         className
       )}
     >
-      {/* 16:9 Stage: Real Leaflet India Map + Continuous Zoom + Smooth Crossfade Scenarios */}
       <div className="relative aspect-video w-full overflow-hidden bg-[#ECE8E1] dark:bg-[#0B1324]">
         <MovieLeafletMap
           stops={stops}
@@ -440,14 +287,13 @@ export function TripMovie({
           prefersReducedMotion={prefersReducedMotion}
         />
 
-        {/* Smooth crossfade between Full-Screen Scenarios & Map Captions */}
         <AnimatePresence mode="sync">
           {activeScene && isFullScenario ? (
             <motion.div
               key={`stage-${activeScene.id}`}
               initial={prefersReducedMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.24, ease: "easeInOut" }}
               className="pointer-events-none absolute inset-0 z-40"
             >
@@ -469,7 +315,7 @@ export function TripMovie({
               key={`caption-${activeScene.id}`}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
               className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 z-30 max-w-md rounded-sheet border border-border px-3.5 py-2.5 shadow-soft backdrop-blur-md"
             >
@@ -483,7 +329,6 @@ export function TripMovie({
           ) : null}
         </AnimatePresence>
 
-        {/* Active crew avatars only when arriving at a stop (kept clear of pins) */}
         {!isFullScenario && activeActors.length > 0 && activeScene?.type === "arrive" ? (
           <div className="pointer-events-none absolute bottom-3 right-3 z-30 hidden -space-x-2 sm:flex">
             {activeActors.slice(0, 4).map((actor, idx) => (
@@ -507,7 +352,6 @@ export function TripMovie({
           </div>
         ) : null}
 
-        {/* Minimal Top HUD: Hide duplicate left pill during full-screen scenarios so zero clash */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-50 flex items-center justify-between gap-2">
           {!isFullScenario ? (
             <Badge variant="secondary" className="gap-1.5 bg-surface-elevated/90 backdrop-blur-sm">
@@ -522,20 +366,18 @@ export function TripMovie({
             variant="secondary"
             className="bg-surface-elevated/90 font-mono text-[11px] backdrop-blur-sm"
           >
-            Day {activeScene?.dayNumber ?? 1} · {formatClock(currentMs)} /{" "}
-            {formatClock(totalDurationMs)}
+            Day {activeScene?.dayNumber ?? 1} · {formatClockMs(currentMs)} /{" "}
+            {formatClockMs(totalDurationMs)}
           </Badge>
         </div>
 
         <audio ref={audioRef} src="/audio/trip-theme.wav" loop preload="none" />
       </div>
 
-      {/* Player Controls Bar (single rAF clock controls) */}
       <div className="space-y-3 border-t border-border bg-surface-elevated p-3.5 sm:p-4">
-        {/* Scrubber */}
         <div className="flex items-center gap-3">
           <span className="w-10 font-mono text-xs text-muted-foreground">
-            {formatClock(currentMs)}
+            {formatClockMs(currentMs)}
           </span>
           <input
             type="range"
@@ -548,7 +390,7 @@ export function TripMovie({
             className="h-2 flex-1 cursor-pointer accent-primary"
           />
           <span className="w-10 text-right font-mono text-xs text-muted-foreground">
-            {formatClock(totalDurationMs)}
+            {formatClockMs(totalDurationMs)}
           </span>
         </div>
 

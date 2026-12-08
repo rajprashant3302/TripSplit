@@ -56,7 +56,7 @@ function threeDigitsToWords(n: number): string {
  * Converts a non-negative integer into Indian numbering system words
  * (crore, lakh, thousand, hundred).
  */
-export function integerToIndianWords(num: number): string {
+function integerToIndianWords(num: number): string {
   const safe = Math.floor(Math.abs(num));
   if (safe === 0) return "zero";
 

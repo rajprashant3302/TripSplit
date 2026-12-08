@@ -21,9 +21,8 @@ function shouldIncludeExpense(expense: Expense, kindFilter: ExpenseKind | "all")
 }
 
 /**
- * Derives per-member `{ paid, owed, net }` totals in integer minor units from expenses and members.
- * By default, only `actual` expenses affect balances (`planned` estimates do not create debts).
- * A payer's own share is counted as consumption (`owed`), never as a debt to themselves.
+ * Aggregates member paid/owed/net integer balances while ignoring `planned` budget items by
+ * default so unrealized future bookings never skew settlement debts.
  */
 export function computeBalances(
   expenses: readonly Expense[],
@@ -76,7 +75,7 @@ export function computeBalances(
 }
 
 /**
- * Aggregates total minor units spent per category across expenses (defaults to `actual` only).
+ * Rolls up category spend in minor units so analytics charts compare apples-to-apples without floating-point drift.
  */
 export function categoryTotals(
   expenses: readonly Expense[],
@@ -99,8 +98,7 @@ export function categoryTotals(
 }
 
 /**
- * Aggregates total minor units spent per calendar day (`YYYY-MM-DD`) in `timeZone`.
- * Returned object keys are sorted chronologically.
+ * Groups trip expenses by local calendar day so midnight IST vs UTC boundaries never misassign daily burn charts.
  */
 export function dailyTotals(
   expenses: readonly Expense[],
@@ -130,8 +128,7 @@ export function dailyTotals(
 }
 
 /**
- * Computes total consumption (sum of shares owed) per member in integer minor units.
- * Defaults to `actual` expenses only.
+ * Tracks how much each traveler actually consumed (not merely paid) to power fairness metrics and per-person breakdowns.
  */
 export function perPersonConsumption(
   expenses: readonly Expense[],

@@ -1,6 +1,9 @@
+import { INDIA_OUTLINE_COORDS, SRI_LANKA_OUTLINE_COORDS } from "@/lib/movie/geo-outlines";
 import type { MovieStopInput, Scene, SceneCamera } from "@/lib/movie/buildTimeline";
 import { TRAVEL_MODE_COLORS } from "@/lib/route/map-geometry";
 import type { DbTravelMode } from "@/lib/supabase/database.types";
+
+export { INDIA_OUTLINE_COORDS, SRI_LANKA_OUTLINE_COORDS };
 
 export const MOVIE_VIEWBOX_WIDTH = 1600;
 export const MOVIE_VIEWBOX_HEIGHT = 900;
@@ -28,69 +31,6 @@ export interface ViewBoxRect {
   w: number;
   h: number;
 }
-
-/**
- * Simplified geographic [lat, lng] boundary vertices for India (clockwise from Kashmir)
- * and Sri Lanka so stops relocate onto an authentic, recognizable India map.
- */
-export const INDIA_OUTLINE_COORDS: ReadonlyArray<readonly [number, number]> = [
-  [35.5, 74.5],
-  [37.0, 74.8],
-  [36.2, 77.5],
-  [34.5, 79.2],
-  [32.8, 78.8],
-  [31.2, 78.9],
-  [29.9, 80.5],
-  [28.7, 80.2],
-  [27.9, 82.0],
-  [27.4, 85.0],
-  [26.7, 88.1],
-  [27.9, 88.6],
-  [27.0, 88.9],
-  [26.9, 92.0],
-  [28.2, 94.8],
-  [29.2, 96.2],
-  [27.8, 97.3],
-  [25.8, 95.3],
-  [23.8, 93.4],
-  [22.2, 92.9],
-  [24.1, 92.2],
-  [25.1, 91.5],
-  [25.1, 89.9],
-  [22.1, 89.0],
-  [21.6, 87.2],
-  [19.8, 86.0],
-  [17.7, 83.3],
-  [15.8, 80.8],
-  [13.1, 80.3],
-  [10.3, 79.8],
-  [9.2, 79.3],
-  [8.1, 77.5],
-  [8.5, 76.9],
-  [10.0, 76.2],
-  [12.9, 74.8],
-  [15.4, 73.8],
-  [19.0, 72.8],
-  [20.9, 72.7],
-  [21.6, 71.9],
-  [20.8, 70.4],
-  [22.3, 69.0],
-  [23.3, 68.5],
-  [24.3, 71.0],
-  [26.8, 69.6],
-  [28.5, 70.6],
-  [30.1, 73.8],
-  [32.4, 74.7],
-  [34.1, 73.9],
-];
-
-export const SRI_LANKA_OUTLINE_COORDS: ReadonlyArray<readonly [number, number]> = [
-  [9.6, 80.2],
-  [8.6, 81.2],
-  [6.1, 81.2],
-  [6.0, 80.2],
-  [7.9, 79.8],
-];
 
 function hasCoords(s: MovieStopInput): s is MovieStopInput & { lat: number; lng: number } {
   return (

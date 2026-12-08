@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "next": {
+    "entry": [
+      "app/**/{page,layout,loading,error,global-error,not-found,route,manifest,opengraph-image,twitter-image}.{ts,tsx}",
+      "middleware.ts"
+    ]
+  },
+  "project": [
+    "app/**/*.{ts,tsx}",
+    "components/**/*.{ts,tsx}",
+    "hooks/**/*.{ts,tsx}",
+    "lib/**/*.{ts,tsx}",
+    "types/**/*.ts",
+    "content/**/*.ts"
+  ],
+  "ignore": [
+    "public/**",
+    "components/ui/**",
+    "components/ui-kit/index.ts",
+    "lib/engine/index.ts",
+    "lib/queries/index.ts",
+    "hooks/index.ts",
+    "types/index.ts",
+    "lib/supabase/database.types.ts",
+    "**/*.test.{ts,tsx}",
+    "e2e/**"
+  ],
+  "ignoreDependencies": ["postcss-load-config", "prettier-plugin-tailwindcss"],
+  "ignoreBinaries": ["husky", "lint-staged", "jscpd", "knip"]
+}

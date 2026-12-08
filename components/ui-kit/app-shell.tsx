@@ -147,7 +147,11 @@ export function AppShell({
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-10">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 focus:outline-none md:px-6 md:pb-10"
+        >
           {children}
         </main>
       </div>

@@ -1,3 +1,9 @@
+/**
+ * @module lib/engine/settle-stats
+ *
+ * Architecture: Human-readable audit helpers layered over `simplifyDebts` so users can inspect
+ * why N pairwise IOUs collapsed into M transfers and verify how fair the trip split was.
+ */
 import { buildShares } from "./split";
 import { simplifyDebts, type NetInput } from "./settle";
 import type { Expense, Member, Transfer } from "./types";
@@ -27,9 +33,8 @@ export interface FairnessScoreResult {
 }
 
 /**
- * Counts how many unsimplified non-self pairwise debts exist across actual expenses
- * (i.e. before net cancellation and graph simplification), for comparison banners like
- * "3 payments instead of 9".
+ * Quantifies how many naive per-expense transfers would exist without debt netting so the UI
+ * can prove the real payment reduction ("3 payments instead of 9").
  */
 export function countNaivePairwiseTransfers(
   expenses: readonly Expense[],
@@ -51,8 +56,7 @@ export function countNaivePairwiseTransfers(
 }
 
 /**
- * Produces the exact step-by-step greedy settlement trace matching `simplifyDebts`
- * so UI accordions can explain every transfer in plain numbers.
+ * Replays `simplifyDebts` step-by-step to expose running before/after ledger balances for audit accordions.
  */
 export function explainSimplifyDebts(net: NetInput): ExplainedSettlement {
   const transfers = simplifyDebts(net);
@@ -92,8 +96,8 @@ export function explainSimplifyDebts(net: NetInput): ExplainedSettlement {
 }
 
 /**
- * Computes a 0–100 Fairness Score from per-person consumption minor units,
- * measuring how close everyone's actual trip share was to an equal split.
+ * Normalizes mean absolute consumption deviation into a 0–100 score so groups see whether
+ * uneven splits came from unequal participation or outlier bills.
  */
 export function computeFairnessScore(
   consumptionByMember: Record<string, number>

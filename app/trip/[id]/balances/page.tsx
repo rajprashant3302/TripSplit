@@ -15,15 +15,7 @@ import { AnimatedMoney, ErrorState, SkeletonCard } from "@/components/ui-kit";
 import type { MemberLedgerEntry } from "@/lib/queries/selectors";
 import { useTripDetailQuery, type MemberRow } from "@/lib/queries/trips";
 import { useTripDerivedBalances } from "@/lib/queries/use-trip-balances";
-import { cn } from "@/lib/utils";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  return (
-    (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")
-  ).toUpperCase();
-}
+import { cn, getInitials } from "@/lib/utils";
 
 function ZeroExpensesIllustration() {
   return (

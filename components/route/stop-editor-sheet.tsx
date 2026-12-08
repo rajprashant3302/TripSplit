@@ -17,9 +17,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { NOMINATIM_SEARCH_DEBOUNCE_MS } from "@/lib/constants";
+import { combineDateAndTime, splitIsoToDateAndTime } from "@/lib/date";
 import { computeStayMinutes } from "@/lib/route/geo";
 import { searchNominatimPlaces, type PlaceSuggestion } from "@/lib/route/nominatim";
-import type { StopRow } from "@/lib/queries/trips";
+import type { StopRow } from "@/types";
 
 export interface StopFormValues {
   name: string;
@@ -38,29 +40,6 @@ export interface StopEditorSheetProps {
   initialStop?: StopRow | null;
   submitting?: boolean;
   onSave: (values: StopFormValues) => Promise<void>;
-}
-
-function splitIsoToDateAndTime(iso: string | null | undefined): {
-  date: Date | undefined;
-  time: string;
-} {
-  if (!iso) return { date: undefined, time: "10:00" };
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return { date: undefined, time: "10:00" };
-  return {
-    date: parsed,
-    time: format(parsed, "HH:mm"),
-  };
-}
-
-function combineDateAndTime(date: Date | undefined, time: string): string | null {
-  if (!date) return null;
-  const [hhStr, mmStr] = time.split(":");
-  const hh = Number(hhStr ?? "10");
-  const mm = Number(mmStr ?? "0");
-  const d = new Date(date);
-  d.setHours(Number.isFinite(hh) ? hh : 10, Number.isFinite(mm) ? mm : 0, 0, 0);
-  return d.toISOString();
 }
 
 export function StopEditorSheet({
@@ -87,6 +66,7 @@ export function StopEditorSheet({
   const [suggestions, setSuggestions] = React.useState<PlaceSuggestion[]>([]);
   const [searching, setSearching] = React.useState(false);
   const [searchFailed, setSearchFailed] = React.useState(false);
+  const isSubmittingRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!open) return;
@@ -95,8 +75,8 @@ export function StopEditorSheet({
       setSearchQuery(initialStop.name);
       setLat(initialStop.lat);
       setLng(initialStop.lng);
-      const arr = splitIsoToDateAndTime(initialStop.arrive_at);
-      const dep = splitIsoToDateAndTime(initialStop.depart_at);
+      const arr = splitIsoToDateAndTime(initialStop.arrive_at, "10:00");
+      const dep = splitIsoToDateAndTime(initialStop.depart_at, "10:00");
       setArriveDate(arr.date);
       setArriveTime(arr.time);
       setDepartDate(dep.date);
@@ -155,7 +135,7 @@ export function StopEditorSheet({
       } finally {
         setSearching(false);
       }
-    }, 350);
+    }, NOMINATIM_SEARCH_DEBOUNCE_MS);
 
     return () => {
       clearTimeout(timer);
@@ -173,6 +153,7 @@ export function StopEditorSheet({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || isSubmittingRef.current) return;
     const finalName = (name || searchQuery).trim();
     if (finalName.length < 2) return;
 
@@ -181,15 +162,20 @@ export function StopEditorSheet({
     const parsedStay =
       stayMinutes.trim() === "" ? null : Math.max(0, Math.round(Number(stayMinutes)));
 
-    await onSave({
-      name: finalName,
-      lat,
-      lng,
-      arriveAt,
-      departAt,
-      stayMinutes: Number.isFinite(parsedStay) ? parsedStay : null,
-      notes,
-    });
+    isSubmittingRef.current = true;
+    try {
+      await onSave({
+        name: finalName,
+        lat,
+        lng,
+        arriveAt,
+        departAt,
+        stayMinutes: Number.isFinite(parsedStay) ? parsedStay : null,
+        notes,
+      });
+    } finally {
+      isSubmittingRef.current = false;
+    }
   };
 
   return (

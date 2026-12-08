@@ -11,7 +11,9 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { DbTravelMode } from "@/lib/supabase/database.types";
 import { ConflictError, updateWithVersion } from "@/lib/supabase/versioned-update";
-import { tripKeys, type StopRow, type TripDetailData } from "./trips";
+import type { StopRow, TripDetailData } from "@/types";
+import { tripKeys } from "./keys";
+import { rebalanceStopsInDb } from "./stop-db";
 
 export { ConflictError };
 
@@ -41,24 +43,7 @@ export interface UpdateStopPayload {
   notes: string;
 }
 
-async function rebalanceStopsInDb(tripId: string, orderedStops: StopRow[]): Promise<void> {
-  const supabase = createClient();
-  const updates = buildRebalancedPositions(orderedStops);
-  for (const item of updates) {
-    const current = orderedStops.find((s) => s.id === item.id);
-    if (!current || current.position === item.position) continue;
-    await supabase
-      .from("stops")
-      .update({
-        position: item.position,
-        version: current.version + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", item.id)
-      .eq("trip_id", tripId);
-  }
-}
-
+/** Inserts a stop at the midpoint between adjacent stops, rebalancing DB gaps when exhausted. */
 export function useInsertStopMutation(tripId: string) {
   const queryClient = useQueryClient();
 
@@ -75,10 +60,10 @@ export function useInsertStopMutation(tripId: string) {
         await rebalanceStopsInDb(tripId, sorted);
         const rebalanced = buildRebalancedPositions(sorted);
         const prevIdx = payload.prevStop
-          ? sorted.findIndex((s) => s.id === payload.prevStop!.id)
+          ? sorted.findIndex((s) => s.id === payload.prevStop?.id)
           : -1;
         const nextIdx = payload.nextStop
-          ? sorted.findIndex((s) => s.id === payload.nextStop!.id)
+          ? sorted.findIndex((s) => s.id === payload.nextStop?.id)
           : -1;
         prevPos = prevIdx >= 0 ? (rebalanced[prevIdx]?.position ?? null) : null;
         nextPos = nextIdx >= 0 ? (rebalanced[nextIdx]?.position ?? null) : null;
@@ -146,12 +131,13 @@ export function useInsertStopMutation(tripId: string) {
   });
 }
 
+/** Updates stop metadata with optimistic compare-and-swap version checking. */
 export function useUpdateStopMutation(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: UpdateStopPayload): Promise<StopRow> => {
-      return updateWithVersion("stops", payload.stopId, payload.expectedVersion, {
+    mutationFn: (payload: UpdateStopPayload): Promise<StopRow> =>
+      updateWithVersion("stops", payload.stopId, payload.expectedVersion, {
         name: payload.name.trim(),
         lat: payload.lat,
         lng: payload.lng,
@@ -159,8 +145,7 @@ export function useUpdateStopMutation(tripId: string) {
         depart_at: payload.departAt,
         stay_minutes: payload.stayMinutes,
         notes: payload.notes.trim(),
-      });
-    },
+      }),
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: tripKeys.detail(tripId) });
       const prev = queryClient.getQueryData<TripDetailData>(tripKeys.detail(tripId));
@@ -196,19 +181,19 @@ export function useUpdateStopMutation(tripId: string) {
   });
 }
 
+/** Changes the travel mode for the outbound leg from a stop with optimistic rollback on conflict. */
 export function useChangeLegModeMutation(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: {
+    mutationFn: (payload: {
       stopId: string;
       expectedVersion: number;
       mode: DbTravelMode;
-    }): Promise<StopRow> => {
-      return updateWithVersion("stops", payload.stopId, payload.expectedVersion, {
+    }): Promise<StopRow> =>
+      updateWithVersion("stops", payload.stopId, payload.expectedVersion, {
         mode_to_next: payload.mode,
-      });
-    },
+      }),
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: tripKeys.detail(tripId) });
       const prev = queryClient.getQueryData<TripDetailData>(tripKeys.detail(tripId));
@@ -237,6 +222,7 @@ export function useChangeLegModeMutation(tripId: string) {
   });
 }
 
+/** Reorders a stop smoothly via fractional position update or triggers DB rebalance if gaps narrow. */
 export function useReorderStopMutation(tripId: string) {
   const queryClient = useQueryClient();
 
@@ -250,7 +236,6 @@ export function useReorderStopMutation(tripId: string) {
       if (!movedStop) return;
 
       const calc = computeMovedPosition(payload.sortedStops, payload.fromIndex, payload.toIndex);
-
       if (calc.needsRebalance) {
         const reorderedStops = calc.reorderedIds
           .map((id) => payload.sortedStops.find((s) => s.id === id))
@@ -300,13 +285,12 @@ export function useReorderStopMutation(tripId: string) {
   });
 }
 
+/** Deletes a stop, automatically merging adjacent legs while preserving the earlier leg's mode. */
 export function useDeleteStopMutation(tripId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (stopId: string): Promise<void> => {
-      // Deleting a stop merges the two adjacent legs while preserving the earlier
-      // stop's `mode_to_next` automatically.
       const supabase = createClient();
       const { error } = await supabase.from("stops").delete().eq("id", stopId);
       if (error) throw new Error(error.message);

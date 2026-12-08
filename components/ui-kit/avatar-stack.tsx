@@ -1,7 +1,8 @@
 import * as React from "react";
 import Image from "next/image";
 
-import { cn } from "@/lib/utils";
+import { DEFAULT_AVATAR_COLORS } from "@/lib/constants";
+import { cn, getInitials } from "@/lib/utils";
 
 export interface AvatarMember {
   id: string;
@@ -17,16 +18,6 @@ export interface AvatarStackProps {
   max?: number;
   size?: "sm" | "md" | "lg";
   className?: string;
-}
-
-const DEFAULT_AVATAR_COLORS = ["#4F46E5", "#FF6B4A", "#10B981", "#F59E0B", "#0EA5E9", "#EC4899"];
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const first = parts[0]?.[0] ?? "";
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
-  return (first + last).toUpperCase();
 }
 
 const sizeClasses = {

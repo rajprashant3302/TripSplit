@@ -44,12 +44,12 @@ const MODE_CONFIG: Record<
   bike: {
     label: "Bike",
     icon: Bike,
-    tone: "bg-violet-500/12 text-violet-600 dark:text-violet-400 border-violet-500/25",
+    tone: "bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25",
   },
   ferry: {
     label: "Ferry",
     icon: Ship,
-    tone: "bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25",
+    tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25",
   },
   walk: {
     label: "Walking",
@@ -59,7 +59,7 @@ const MODE_CONFIG: Record<
   stay: {
     label: "Stay",
     icon: BedDouble,
-    tone: "bg-purple-500/12 text-purple-600 dark:text-purple-400 border-purple-500/25",
+    tone: "bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25",
   },
 };
 

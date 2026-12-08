@@ -88,6 +88,7 @@ export default function TripRoutePage() {
   const [selectedStopId, setSelectedStopId] = React.useState<string | null>(null);
   const [mobileMapOpen, setMobileMapOpen] = React.useState(true);
   const [isDragging, setIsDragging] = React.useState(false);
+  const [reorderAnnouncement, setReorderAnnouncement] = React.useState("");
 
   const stopCardRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -217,12 +218,18 @@ export default function TripRoutePage() {
 
   const handleMoveStop = async (fromIndex: number, toIndex: number) => {
     if (toIndex < 0 || toIndex >= stops.length) return;
+    const moved = stops[fromIndex];
     try {
       await reorderStop.mutateAsync({
         sortedStops: stops,
         fromIndex,
         toIndex,
       });
+      if (moved) {
+        setReorderAnnouncement(
+          `Moved ${moved.name} from position ${fromIndex + 1} to position ${toIndex + 1} of ${stops.length}.`
+        );
+      }
     } catch (err) {
       handleShowConflictOrError(err);
     }
@@ -355,9 +362,38 @@ export default function TripRoutePage() {
 
           {/* Left Column: Vertical Timeline */}
           <div className="space-y-2 lg:col-span-7">
+            <div role="status" aria-live="polite" className="sr-only">
+              {reorderAnnouncement}
+            </div>
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              accessibility={{
+                announcements: {
+                  onDragStart: ({ active }) => {
+                    const idx = stops.findIndex((s) => s.id === String(active.id));
+                    const name = stops[idx]?.name ?? "stop";
+                    return `Picked up ${name} at position ${idx + 1} of ${stops.length}.`;
+                  },
+                  onDragOver: ({ active, over }) => {
+                    if (!over) return "";
+                    const aIdx = stops.findIndex((s) => s.id === String(active.id));
+                    const oIdx = stops.findIndex((s) => s.id === String(over.id));
+                    return `Moving ${stops[aIdx]?.name ?? "stop"} to position ${oIdx + 1}.`;
+                  },
+                  onDragEnd: ({ active, over }) => {
+                    const aIdx = stops.findIndex((s) => s.id === String(active.id));
+                    const name = stops[aIdx]?.name ?? "stop";
+                    if (!over) return `${name} stayed at position ${aIdx + 1}.`;
+                    const oIdx = stops.findIndex((s) => s.id === String(over.id));
+                    return `Moved ${name} to position ${oIdx + 1} of ${stops.length}.`;
+                  },
+                  onDragCancel: ({ active }) => {
+                    const aIdx = stops.findIndex((s) => s.id === String(active.id));
+                    return `Reordering ${stops[aIdx]?.name ?? "stop"} cancelled.`;
+                  },
+                },
+              }}
               onDragStart={() => setIsDragging(true)}
               onDragCancel={() => setIsDragging(false)}
               onDragEnd={handleDragEnd}

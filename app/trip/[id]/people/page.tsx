@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
-import { differenceInCalendarDays, format } from "date-fns";
+import { format } from "date-fns";
 import {
   Calendar as CalendarIcon,
   MoreVertical,
@@ -37,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmptyState, ErrorState, SkeletonCard } from "@/components/ui-kit";
+import { computeTripDay } from "@/lib/date";
 import {
   tripKeys,
   useLeaveMemberMutation,
@@ -46,25 +47,7 @@ import {
   type MemberRow,
 } from "@/lib/queries/trips";
 import { createClient } from "@/lib/supabase/client";
-
-function computeTripDay(
-  targetIso: string,
-  tripStartDate: string | null,
-  tripCreatedAt: string
-): number {
-  const anchor = tripStartDate ? new Date(`${tripStartDate}T00:00:00`) : new Date(tripCreatedAt);
-  const target = new Date(targetIso);
-  const diff = differenceInCalendarDays(target, anchor) + 1;
-  return Math.max(1, diff);
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  return (
-    (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")
-  ).toUpperCase();
-}
+import { getInitials } from "@/lib/utils";
 
 export default function TripPeoplePage() {
   const params = useParams<{ id: string }>();

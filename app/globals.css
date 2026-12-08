@@ -6,10 +6,10 @@
   :root {
     --color-primary: 79 70 229; /* #4F46E5 */
     --color-primary-deep: 55 48 163; /* #3730A3 */
-    --color-accent: 255 107 74; /* #FF6B4A */
-    --color-positive: 16 185 129; /* #10B981 */
-    --color-negative: 239 68 68; /* #EF4444 */
-    --color-warning: 245 158 11; /* #F59E0B */
+    --color-accent: 194 65 12; /* #C2410C (>= 5.1:1 AA contrast on light surfaces) */
+    --color-positive: 4 120 87; /* #047857 (>= 5.4:1 AA contrast on light surfaces) */
+    --color-negative: 220 38 38; /* #DC2626 (>= 4.8:1 AA contrast on light surfaces) */
+    --color-warning: 180 83 9; /* #B45309 (>= 5.0:1 AA contrast on light surfaces) */
     --color-ink: 11 16 32; /* #0B1020 */
     --color-surface: 245 245 251; /* #F5F5FB */
     --color-surface-elevated: 255 255 255;
@@ -29,7 +29,7 @@
     --secondary-foreground: 226 49% 12%;
 
     --muted: 240 24% 92%;
-    --muted-foreground: 226 18% 42%;
+    --muted-foreground: 226 20% 38%;
 
     --destructive-foreground: 0 0% 100%;
 
@@ -81,10 +81,22 @@
 
   html {
     @apply scroll-smooth antialiased;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-surface font-sans text-ink selection:bg-primary/20 selection:text-primary;
+    overflow-x: clip;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 

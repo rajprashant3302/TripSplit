@@ -1,93 +1,19 @@
+/**
+ * @module lib/engine/settle
+ *
+ * Architecture: Deterministic integer-minor-unit debt simplification.
+ * Minimum-cash-flow is strongly NP-hard, so we expose two complementary strategies over zero-sum
+ * integer paise nets:
+ * 1. `simplifyDebts` (greedy O(m log m)): repeatedly pairs the largest remaining creditor and
+ *    debtor using a deterministic `MaxHeap`, guaranteeing at most `n - 1` transfers.
+ * 2. `simplifyDebtsOptimal` (exact bitmask DP for m <= 12): partitions members into the maximum
+ *    number `k` of zero-sum subgroups (reducing transfers from `n - 1` to `n - k`), seamlessly
+ *    falling back to greedy `simplifyDebts` when non-zero participants exceed 12.
+ */
+import { MaxHeap } from "./max-heap";
 import type { MemberBalance, NetBalanceInput, Transfer } from "./types";
 
-interface HeapNode {
-  id: string;
-  amount: number;
-}
-
-/**
- * Max-heap ordered by largest `amount` first, with deterministic lexicographical
- * tie-breaking by smaller `id`.
- */
-class MaxHeap {
-  private readonly items: HeapNode[] = [];
-
-  get size(): number {
-    return this.items.length;
-  }
-
-  push(node: HeapNode): void {
-    this.items.push(node);
-    this.bubbleUp(this.items.length - 1);
-  }
-
-  pop(): HeapNode | undefined {
-    const top = this.items[0];
-    const last = this.items.pop();
-    if (this.items.length > 0 && last !== undefined) {
-      this.items[0] = last;
-      this.sinkDown(0);
-    }
-    return top;
-  }
-
-  private higher(a: HeapNode, b: HeapNode): boolean {
-    if (a.amount !== b.amount) {
-      return a.amount > b.amount;
-    }
-    return a.id < b.id;
-  }
-
-  private bubbleUp(index: number): void {
-    let idx = index;
-    while (idx > 0) {
-      const parentIdx = (idx - 1) >> 1;
-      const current = this.items[idx];
-      const parent = this.items[parentIdx];
-      if (!current || !parent || !this.higher(current, parent)) {
-        break;
-      }
-      this.items[idx] = parent;
-      this.items[parentIdx] = current;
-      idx = parentIdx;
-    }
-  }
-
-  private sinkDown(index: number): void {
-    let idx = index;
-    const len = this.items.length;
-    while (true) {
-      const leftIdx = idx * 2 + 1;
-      const rightIdx = idx * 2 + 2;
-      let bestIdx = idx;
-
-      const left = this.items[leftIdx];
-      const best = this.items[bestIdx];
-      if (leftIdx < len && left && best && this.higher(left, best)) {
-        bestIdx = leftIdx;
-      }
-
-      const right = this.items[rightIdx];
-      const bestAfterLeft = this.items[bestIdx];
-      if (rightIdx < len && right && bestAfterLeft && this.higher(right, bestAfterLeft)) {
-        bestIdx = rightIdx;
-      }
-
-      if (bestIdx === idx) {
-        break;
-      }
-
-      const currNode = this.items[idx];
-      const swapNode = this.items[bestIdx];
-      if (!currNode || !swapNode) {
-        break;
-      }
-      this.items[idx] = swapNode;
-      this.items[bestIdx] = currNode;
-      idx = bestIdx;
-    }
-  }
-}
+const OPTIMAL_DP_MAX_NON_ZERO = 12;
 
 export type NetInput = NetBalanceInput | Record<string, Pick<MemberBalance, "net">>;
 
@@ -123,8 +49,8 @@ function normalizeNets(input: NetInput): Array<{ id: string; net: number }> {
 }
 
 /**
- * Greedy min-cash-flow debt simplification using a max-heap of creditors and debtors.
- * Guarantees at most `n - 1` transfers and deterministic tie-breaking by `memberId`.
+ * Matches largest creditors against largest debtors in O(m log m) because almost all trips
+ * settle cleanly in <= n - 1 transfers with predictable lexicographical tie-breaking.
  */
 export function simplifyDebts(net: NetInput): Transfer[] {
   const nonZero = normalizeNets(net);
@@ -170,26 +96,8 @@ export function simplifyDebts(net: NetInput): Transfer[] {
   return transfers;
 }
 
-const OPTIMAL_DP_MAX_NON_ZERO = 12;
-
-/**
- * Optimal debt simplification via bitmask DP for up to 12 non-zero members.
- * Partitions members into the maximum number of disjoint zero-sum subgroups (maximizing `k`
- * to minimize `n - k` transfers), falling back to greedy `simplifyDebts` above 12 non-zero members.
- */
-export function simplifyDebtsOptimal(net: NetInput): Transfer[] {
-  const nonZero = normalizeNets(net);
-  const m = nonZero.length;
-
-  if (m === 0) {
-    return [];
-  }
-
-  if (m > OPTIMAL_DP_MAX_NON_ZERO) {
-    return simplifyDebts(net);
-  }
-
-  const totalMasks = 1 << m;
+function buildSubsetSumMasks(nonZero: ReadonlyArray<{ id: string; net: number }>): number[] {
+  const totalMasks = 1 << nonZero.length;
   const subsetSum = new Array<number>(totalMasks).fill(0);
 
   for (let mask = 1; mask < totalMasks; mask += 1) {
@@ -199,31 +107,29 @@ export function simplifyDebtsOptimal(net: NetInput): Transfer[] {
     subsetSum[mask] = (subsetSum[mask ^ lsb] ?? 0) + (item ? item.net : 0);
   }
 
+  return subsetSum;
+}
+
+function findOptimalSubgroupMasks(subsetSum: readonly number[], fullMask: number): number[] {
+  const totalMasks = subsetSum.length;
   const dp = new Array<number>(totalMasks).fill(-1);
   const splitChoice = new Array<number>(totalMasks).fill(0);
   dp[0] = 0;
 
   for (let mask = 1; mask < totalMasks; mask += 1) {
-    if (subsetSum[mask] !== 0) {
-      continue;
-    }
+    if (subsetSum[mask] !== 0) continue;
 
     let bestGroups = 1;
     let bestSub = mask;
     const lsb = mask & -mask;
 
     for (let sub = (mask - 1) & mask; sub > 0; sub = (sub - 1) & mask) {
-      if ((sub & lsb) === 0 || subsetSum[sub] !== 0) {
-        continue;
-      }
+      if ((sub & lsb) === 0 || subsetSum[sub] !== 0) continue;
       const subGroups = dp[sub] ?? -1;
       const restGroups = dp[mask ^ sub] ?? -1;
-      if (subGroups > 0 && restGroups > 0) {
-        const candidate = subGroups + restGroups;
-        if (candidate > bestGroups) {
-          bestGroups = candidate;
-          bestSub = sub;
-        }
+      if (subGroups > 0 && restGroups > 0 && subGroups + restGroups > bestGroups) {
+        bestGroups = subGroups + restGroups;
+        bestSub = sub;
       }
     }
 
@@ -243,7 +149,28 @@ export function simplifyDebtsOptimal(net: NetInput): Transfer[] {
     collectGroups(mask ^ chosen);
   };
 
-  collectGroups(totalMasks - 1);
+  collectGroups(fullMask);
+  return groupMasks;
+}
+
+/**
+ * Finds the exact minimum number of transfers (via zero-sum subgroup DP for m <= 12) so circular
+ * debts or balanced subgroups never split into unnecessary extra payments; falls back to greedy above 12.
+ */
+export function simplifyDebtsOptimal(net: NetInput): Transfer[] {
+  const nonZero = normalizeNets(net);
+  const m = nonZero.length;
+
+  if (m === 0) {
+    return [];
+  }
+
+  if (m > OPTIMAL_DP_MAX_NON_ZERO) {
+    return simplifyDebts(net);
+  }
+
+  const subsetSum = buildSubsetSumMasks(nonZero);
+  const groupMasks = findOptimalSubgroupMasks(subsetSum, (1 << m) - 1);
 
   const transfers: Transfer[] = [];
   for (const groupMask of groupMasks) {

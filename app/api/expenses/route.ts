@@ -7,7 +7,33 @@ import {
   type Member as EngineMember,
 } from "@/lib/engine";
 import type { Json } from "@/lib/supabase/database.types";
+import { checkRateLimit, getClientIp, rateLimitResponse, sanitizeText } from "@/lib/security";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+const EXPENSES_RATE_WINDOW_MS = 60_000;
+const EXPENSES_RATE_MAX_REQUESTS = 60;
+
+async function parseJsonSafely(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+function enforceExpenseRateLimit(request: Request): NextResponse | null {
+  const limit = checkRateLimit({
+    namespace: "expenses-write",
+    key: getClientIp(request),
+    windowMs: EXPENSES_RATE_WINDOW_MS,
+    maxRequests: EXPENSES_RATE_MAX_REQUESTS,
+  });
+  if (limit.allowed) return null;
+  return rateLimitResponse(
+    "Too many expense write requests. Please slow down.",
+    limit.retryAfterSeconds
+  );
+}
 
 const categorySchema = z.enum(["stay", "food", "transport", "activities", "shopping", "other"]);
 const splitTypeSchema = z.enum(["equal", "exact"]);
@@ -22,17 +48,25 @@ const clientShareSchema = z.object({
 const upsertExpenseSchema = z.object({
   id: z.string().uuid(),
   trip_id: z.string().uuid(),
-  title: z.string().trim().min(1, "Title is required").max(120),
-  amount_minor: z.number().int().positive("Amount must be greater than 0"),
+  title: z
+    .string()
+    .trim()
+    .transform(sanitizeText)
+    .pipe(z.string().min(1, "Title is required").max(120)),
+  amount_minor: z
+    .number()
+    .int()
+    .positive("Amount must be greater than 0")
+    .max(1_000_000_000, "Amount exceeds maximum supported limit"),
   category: categorySchema,
   spent_at: z.string().datetime({ offset: true }),
   paid_by: z.string().uuid(),
   split_type: splitTypeSchema,
   kind: kindSchema,
-  participants: z.array(z.string().uuid()).min(1, "Select at least one person"),
-  exact: z.record(z.string().uuid(), z.number().int().nonnegative()).optional(),
-  forced: z.array(z.string().uuid()).optional(),
-  client_shares: z.array(clientShareSchema).optional(),
+  participants: z.array(z.string().uuid()).min(1, "Select at least one person").max(100),
+  exact: z.record(z.string().uuid(), z.number().int().nonnegative().max(1_000_000_000)).optional(),
+  forced: z.array(z.string().uuid()).max(100).optional(),
+  client_shares: z.array(clientShareSchema).max(100).optional(),
   expected_version: z.number().int().positive().optional(),
 });
 
@@ -96,7 +130,8 @@ async function computeAndVerifyShares(
   );
 
   if (!sharesResult.ok) {
-    return { ok: false as const, status: 400, error: sharesResult.error.message };
+    const status = sharesResult.error.code === "INELIGIBLE_MEMBER" ? 403 : 400;
+    return { ok: false as const, status, error: sharesResult.error.message };
   }
 
   // Reject any mismatch between client-computed shares and server engine shares
@@ -140,9 +175,26 @@ async function computeAndVerifyShares(
   return { ok: true as const, rpcShares };
 }
 
+function isPermissionOrClosedError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("closed") ||
+    lower.includes("not a member") ||
+    lower.includes("only trip admins") ||
+    lower.includes("permission denied") ||
+    lower.includes("row-level security")
+  );
+}
+
 export async function POST(request: Request) {
+  const limited = enforceExpenseRateLimit(request);
+  if (limited) return limited;
+
   try {
-    const body = await request.json();
+    const body = await parseJsonSafely(request);
+    if (body === null) {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
     const parsed = upsertExpenseSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -179,7 +231,10 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: error.message },
+        { status: isPermissionOrClosedError(error.message) ? 403 : 400 }
+      );
     }
 
     return NextResponse.json({ expense: data, shares: verified.rpcShares }, { status: 201 });
@@ -192,8 +247,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const limited = enforceExpenseRateLimit(request);
+  if (limited) return limited;
+
   try {
-    const body = await request.json();
+    const body = await parseJsonSafely(request);
+    if (body === null) {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
     const parsed = upsertExpenseSchema.safeParse(body);
     if (!parsed.success || parsed.data.expected_version === undefined) {
       return NextResponse.json(
@@ -242,7 +303,10 @@ export async function PATCH(request: Request) {
           .maybeSingle();
         return NextResponse.json({ error: error.message, latest: latest ?? null }, { status: 409 });
       }
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: error.message },
+        { status: isPermissionOrClosedError(error.message) ? 403 : 400 }
+      );
     }
 
     return NextResponse.json({ expense: data, shares: verified.rpcShares }, { status: 200 });
@@ -255,8 +319,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const limited = enforceExpenseRateLimit(request);
+  if (limited) return limited;
+
   try {
-    const body = await request.json();
+    const body = await parseJsonSafely(request);
+    if (body === null) {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
     const parsed = deleteExpenseSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -288,7 +358,10 @@ export async function DELETE(request: Request) {
           .maybeSingle();
         return NextResponse.json({ error: error.message, latest: latest ?? null }, { status: 409 });
       }
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: error.message },
+        { status: isPermissionOrClosedError(error.message) ? 403 : 400 }
+      );
     }
 
     return NextResponse.json({ deleted: true }, { status: 200 });

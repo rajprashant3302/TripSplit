@@ -7,11 +7,28 @@ import {
   stopSuggestionSchema,
   type StopSuggestion,
 } from "@/lib/ai/stop-suggestions";
+import { checkRateLimit, getClientIp, rateLimitResponse, sanitizeText } from "@/lib/security";
 
 const requestSchema = z.object({
-  stopName: z.string().trim().min(1, "stopName is required").max(80),
-  prevStopName: z.string().trim().max(80).optional().nullable(),
-  nextStopName: z.string().trim().max(80).optional().nullable(),
+  stopName: z
+    .string()
+    .trim()
+    .transform(sanitizeText)
+    .pipe(z.string().min(1, "stopName is required").max(80)),
+  prevStopName: z
+    .string()
+    .trim()
+    .transform(sanitizeText)
+    .pipe(z.string().max(80))
+    .optional()
+    .nullable(),
+  nextStopName: z
+    .string()
+    .trim()
+    .transform(sanitizeText)
+    .pipe(z.string().max(80))
+    .optional()
+    .nullable(),
 });
 
 // Simple bounded in-memory LRU cache (keyed by stop + neighbors)
@@ -43,19 +60,6 @@ function setCached(key: string, value: StopSuggestion) {
 // Per-IP sliding window rate limiter: max 15 requests per 60 seconds
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 15;
-const ipHits = new Map<string, number[]>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const timestamps = (ipHits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (timestamps.length >= RATE_MAX_REQUESTS) {
-    ipHits.set(ip, timestamps);
-    return true;
-  }
-  timestamps.push(now);
-  ipHits.set(ip, timestamps);
-  return false;
-}
 
 const geminiPayloadSchema = z.object({
   travelTimeHint: z.string().min(1),
@@ -142,15 +146,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "local";
+  const limit = checkRateLimit({
+    namespace: "stop-suggest",
+    key: getClientIp(request),
+    windowMs: RATE_WINDOW_MS,
+    maxRequests: RATE_MAX_REQUESTS,
+  });
 
-  if (isRateLimited(ip)) {
-    return NextResponse.json(
-      { error: "Too many suggestion requests. Please wait a minute." },
-      { status: 429 }
+  if (!limit.allowed) {
+    return rateLimitResponse(
+      "Too many suggestion requests. Please wait a minute.",
+      limit.retryAfterSeconds
     );
   }
 

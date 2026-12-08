@@ -32,7 +32,7 @@ const CATEGORY_CONFIG: Record<
   shopping: {
     label: "Shopping",
     icon: ShoppingBag,
-    tone: "bg-pink-500/12 text-pink-600 dark:text-pink-400 border-pink-500/25",
+    tone: "bg-pink-500/12 text-pink-700 dark:text-pink-300 border-pink-500/25",
   },
   other: {
     label: "Other",
