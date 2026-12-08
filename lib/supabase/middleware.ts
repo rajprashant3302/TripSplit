@@ -35,6 +35,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    // Allow navigation to continue cleanly if Supabase Auth is temporarily unreachable.
+  }
   return response;
 }
