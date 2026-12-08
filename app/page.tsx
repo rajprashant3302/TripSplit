@@ -4,22 +4,26 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { motion, MotionConfig, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  Calculator,
   Calendar,
+  Film,
+  GitBranch,
   KeyRound,
+  Map as MapIcon,
   MapPin,
-  Palette,
   Plus,
+  QrCode,
   ShieldCheck,
-  Sparkles,
-  Split,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AuthStatusButton } from "@/components/auth/auth-status-button";
 import { useIdentity } from "@/components/auth/identity-provider";
 import { AnimatedRouteHero } from "@/components/landing/animated-route-hero";
+import { LandingFooter } from "@/components/landing/landing-footer";
+import { LandingNavbar } from "@/components/landing/landing-navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,26 +36,61 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  AvatarStack,
-  EmptyState,
-  ErrorState,
-  SkeletonCard,
-  ThemeToggle,
-} from "@/components/ui-kit";
+import { AvatarStack, EmptyState, ErrorState, SkeletonCard } from "@/components/ui-kit";
+import { LANDING_CONTENT, type LandingFeatureItem } from "@/content/landing";
 import { useMyTripsQuery } from "@/lib/queries/trips";
+import { cn } from "@/lib/utils";
 
-const SAMPLE_MEMBERS = [
-  { id: "1", name: "Aarav Mehta", color: "#4F46E5", isOnline: true },
-  { id: "2", name: "Diya Nair", color: "#FF6B4A", isOnline: true },
-  { id: "3", name: "Kabir Rao", color: "#10B981", isOnline: true },
-  { id: "4", name: "Meera Shah", color: "#F59E0B" },
-];
+const FEATURE_ICON_MAP: Record<
+  LandingFeatureItem["icon"],
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
+  map: MapIcon,
+  calculator: Calculator,
+  calendar: Calendar,
+  gitBranch: GitBranch,
+  qrCode: QrCode,
+  film: Film,
+};
+
+const TONE_CLASSES: Record<"primary" | "accent" | "positive", string> = {
+  primary: "bg-primary/12 text-primary border-primary/20",
+  accent: "bg-accent/12 text-accent border-accent/20",
+  positive: "bg-positive/12 text-positive border-positive/20",
+};
+
+function Reveal({
+  children,
+  index = 0,
+  className,
+}: {
+  children: React.ReactNode;
+  index?: number;
+  className?: string;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  return (
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{
+        duration: 0.42,
+        delay: prefersReducedMotion ? 0 : index * 0.06,
+        ease: "easeOut",
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 export default function LandingPage() {
   const router = useRouter();
-  const { userId, displayName, ready, openNamePrompt } = useIdentity();
+  const { userId, ready } = useIdentity();
   const myTripsQuery = useMyTripsQuery(userId);
+  const prefersReducedMotion = useReducedMotion();
 
   const [joinOpen, setJoinOpen] = React.useState(false);
   const [inviteCode, setInviteCode] = React.useState("");
@@ -69,294 +108,441 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-20 border-b border-border bg-surface-elevated/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-card bg-primary text-white shadow-sm">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <span className="text-lg font-extrabold tracking-tight text-ink">TripSplit</span>
-          </Link>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-surface text-ink">
+        <LandingNavbar onOpenJoinDialog={() => setJoinOpen(true)} />
 
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild className="hidden sm:inline-flex">
-              <Link href="/design">
-                <Palette className="h-4 w-4" />
-                Styleguide
-              </Link>
-            </Button>
-            <Button variant="outline" asChild className="hidden sm:inline-flex">
-              <Link href="/demo">Live demo</Link>
-            </Button>
-            <AuthStatusButton />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+        <main>
+          {/* 1. Hero Section: Mesh gradient + subtle dotted-map pattern */}
+          <section className="relative overflow-hidden py-16 lg:py-28">
+            {/* Soft indigo-to-violet mesh gradient with coral accent glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+            >
+              <div className="from-primary/18 via-violet-500/14 to-accent/18 absolute -top-40 left-1/2 h-[520px] w-[780px] -translate-x-1/2 rounded-full bg-gradient-to-tr blur-3xl dark:from-primary/25 dark:via-violet-600/20 dark:to-accent/15" />
+              <div className="bg-accent/12 absolute -bottom-24 right-[-10%] h-[360px] w-[420px] rounded-full blur-3xl dark:bg-accent/10" />
 
-      {/* Hero Section */}
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-14">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-pill border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
-                Multi-stop routes + paise-exact splits
-              </span>
-              {displayName ? (
-                <button
-                  type="button"
-                  onClick={openNamePrompt}
-                  className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-ink"
-                >
-                  Hi, {displayName}
-                </button>
-              ) : null}
-            </div>
-
-            <h1 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl lg:text-6xl">
-              Plan together.{" "}
-              <span className="bg-gradient-to-r from-primary via-accent to-positive bg-clip-text text-transparent">
-                Split fairly.
-              </span>
-            </h1>
-
-            <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Build your multi-stop route on a live map, log shared expenses in seconds, and settle
-              up with the minimum number of transfers — exact to the last paisa.
-            </p>
-
-            {/* Primary CTA Buttons (44px+ touch targets, mobile-first stack) */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Button size="lg" asChild className="w-full shadow-float sm:w-auto">
-                <Link href="/new">
-                  <Plus className="h-5 w-5" />
-                  Create a trip
-                </Link>
-              </Button>
-
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => setJoinOpen(true)}
-                className="w-full sm:w-auto"
+              {/* Faint dotted-map SVG grid texture */}
+              <svg
+                className="h-full w-full text-primary/[0.08] dark:text-white/[0.05]"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                <KeyRound className="h-4 w-4" />
-                Join with code
-              </Button>
-
-              <Button size="lg" variant="secondary" asChild className="w-full sm:w-auto">
-                <Link href="/demo">
-                  Try the live demo
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
+                <defs>
+                  <pattern
+                    id="landing-dotted-map"
+                    width="28"
+                    height="28"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <circle cx="2" cy="2" r="1.35" fill="currentColor" />
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#landing-dotted-map)" />
+              </svg>
             </div>
 
-            {/* Social Proof / Guarantees */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <AvatarStack members={SAMPLE_MEMBERS} size="sm" />
-              <div className="text-xs text-muted-foreground">
-                <span className="font-semibold text-ink">Zero-signup crew rooms</span> · Works on
-                390px mobile &amp; desktop
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+                {/* Left Column Copy */}
+                <motion.div
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: "easeOut" }}
+                  className="space-y-6 lg:col-span-6"
+                >
+                  <div className="inline-flex items-center gap-2 rounded-pill border border-primary/20 bg-surface-elevated/80 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur-md dark:border-white/10">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>{LANDING_CONTENT.hero.eyebrow}</span>
+                  </div>
+
+                  <h1 className="text-[36px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px] lg:text-[62px] xl:text-[68px]">
+                    {LANDING_CONTENT.hero.headlineBefore}
+                    <span className="bg-gradient-to-r from-primary via-violet-500 to-accent bg-clip-text text-transparent">
+                      {LANDING_CONTENT.hero.headlineHighlight}
+                    </span>
+                    {LANDING_CONTENT.hero.headlineAfter}
+                  </h1>
+
+                  <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                    {LANDING_CONTENT.hero.subheadline}
+                  </p>
+
+                  {/* Primary + Secondary CTAs + Text link */}
+                  <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+                    <Button
+                      size="lg"
+                      asChild
+                      className="w-full rounded-[14px] px-6 shadow-float transition-transform duration-200 hover:-translate-y-0.5 sm:w-auto"
+                    >
+                      <Link href={LANDING_CONTENT.hero.primaryCta.href}>
+                        <Plus className="h-5 w-5" strokeWidth={1.75} />
+                        {LANDING_CONTENT.hero.primaryCta.label}
+                      </Link>
+                    </Button>
+
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      asChild
+                      className="w-full rounded-[14px] border-border/80 bg-surface-elevated/80 px-6 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5 dark:border-white/15 sm:w-auto"
+                    >
+                      <Link href={LANDING_CONTENT.hero.secondaryCta.href}>
+                        {LANDING_CONTENT.hero.secondaryCta.label}
+                        <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                      </Link>
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => setJoinOpen(true)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-sm font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline sm:justify-start"
+                    >
+                      <KeyRound className="h-4 w-4" strokeWidth={1.75} />
+                      {LANDING_CONTENT.hero.joinLink.label}
+                    </button>
+                  </div>
+
+                  {/* Trust Line */}
+                  <p className="text-xs font-medium text-muted-foreground sm:text-sm">
+                    {LANDING_CONTENT.hero.trustLine}
+                  </p>
+                </motion.div>
+
+                {/* Right Column Product Preview */}
+                <div className="lg:col-span-6">
+                  <AnimatedRouteHero />
+                </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Animated SVG Route Card */}
-          <div className="lg:col-span-6">
-            <AnimatedRouteHero />
-          </div>
-        </div>
+          {/* 2. Engine Guarantees & Worked Proof */}
+          <section className="border-y border-border/60 bg-surface-elevated/50 py-16 dark:border-white/10 dark:bg-surface-elevated/25 lg:py-24">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal className="max-w-2xl space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  {LANDING_CONTENT.proofSection.eyebrow}
+                </p>
+                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
+                  {LANDING_CONTENT.proofSection.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {LANDING_CONTENT.proofSection.subtitle}
+                </p>
+              </Reveal>
 
-        {/* Your Trips (via Supabase memberships + TanStack Query) */}
-        <section className="mt-12 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-extrabold text-ink">Your Trips</h2>
-              <p className="text-xs text-muted-foreground">
-                Trips you created or joined on this device or account.
-              </p>
+              <div className="mt-10 grid gap-5 sm:grid-cols-3">
+                {LANDING_CONTENT.proofSection.items.map((item, idx) => (
+                  <Reveal key={item.id} index={idx}>
+                    <div className="flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.08)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-white/10">
+                      <div className="space-y-3">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-pill border px-2.5 py-1 text-[11px] font-bold",
+                            TONE_CLASSES[item.tone]
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                        <h3 className="text-base font-bold text-ink">{item.headline}</h3>
+                        <p className="font-mono text-sm font-semibold text-ink">
+                          {item.amountLabel}
+                        </p>
+                      </div>
+                      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                        {item.explanation}
+                      </p>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
             </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/new">
-                <Plus className="h-4 w-4" />
-                New trip
-              </Link>
-            </Button>
-          </div>
+          </section>
 
-          {!ready || (userId && myTripsQuery.isLoading) ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <SkeletonCard variant="card" />
-              <SkeletonCard variant="card" />
-            </div>
-          ) : myTripsQuery.isError ? (
-            <ErrorState
-              title="Could not load your trips"
-              message={
-                myTripsQuery.error instanceof Error
-                  ? myTripsQuery.error.message
-                  : "Unable to fetch memberships."
-              }
-              onRetry={() => void myTripsQuery.refetch()}
-            />
-          ) : !myTripsQuery.data || myTripsQuery.data.length === 0 ? (
-            <EmptyState
-              icon={<MapPin className="h-6 w-6" />}
-              title="No trips yet"
-              description="Start a new trip in 3 quick steps or join a friend's room with their 6-character code."
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button asChild>
-                    <Link href="/new">
-                      <Plus className="h-4 w-4" />
-                      Create a trip
-                    </Link>
-                  </Button>
-                  <Button variant="outline" onClick={() => setJoinOpen(true)}>
-                    Join with code
-                  </Button>
+          {/* 3. Your Trips Workspace */}
+          <section className="py-16 lg:py-24">
+            <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+                    {LANDING_CONTENT.tripsSection.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {LANDING_CONTENT.tripsSection.subtitle}
+                  </p>
                 </div>
-              }
-            />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {myTripsQuery.data.map(({ trip, membership, members }) => (
-                <Link
-                  key={trip.id}
-                  href={`/trip/${trip.id}`}
-                  className="group flex flex-col justify-between rounded-card border border-border bg-surface-elevated p-5 shadow-soft transition-all hover:border-primary/40 hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-bold text-ink group-hover:text-primary">
-                        {trip.name}
+                <Button variant="outline" size="sm" asChild className="rounded-[12px]">
+                  <Link href="/new">
+                    <Plus className="h-4 w-4" strokeWidth={1.75} />
+                    {LANDING_CONTENT.tripsSection.newButton}
+                  </Link>
+                </Button>
+              </div>
+
+              {!ready || (userId && myTripsQuery.isLoading) ? (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <SkeletonCard variant="card" />
+                  <SkeletonCard variant="card" />
+                </div>
+              ) : myTripsQuery.isError ? (
+                <ErrorState
+                  title="Could not load your trips"
+                  message={
+                    myTripsQuery.error instanceof Error
+                      ? myTripsQuery.error.message
+                      : "Unable to fetch memberships."
+                  }
+                  onRetry={() => void myTripsQuery.refetch()}
+                />
+              ) : !myTripsQuery.data || myTripsQuery.data.length === 0 ? (
+                <div className="rounded-[20px] border border-border/70 bg-surface-elevated/80 p-2 shadow-soft dark:border-white/10">
+                  <EmptyState
+                    icon={<MapPin className="h-6 w-6" strokeWidth={1.75} />}
+                    title={LANDING_CONTENT.tripsSection.emptyTitle}
+                    description={LANDING_CONTENT.tripsSection.emptyDescription}
+                    action={
+                      <div className="flex flex-wrap justify-center gap-2.5">
+                        <Button asChild>
+                          <Link href="/new">
+                            <Plus className="h-4 w-4" strokeWidth={1.75} />
+                            {LANDING_CONTENT.hero.primaryCta.label}
+                          </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                          <Link href="/demo">{LANDING_CONTENT.hero.secondaryCta.label}</Link>
+                        </Button>
+                        <Button variant="ghost" onClick={() => setJoinOpen(true)}>
+                          {LANDING_CONTENT.hero.joinLink.label}
+                        </Button>
+                      </div>
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {myTripsQuery.data.map(({ trip, membership, members }, idx) => (
+                    <Reveal key={trip.id} index={idx}>
+                      <Link
+                        href={`/trip/${trip.id}`}
+                        className="group flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-5 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.08)] transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md dark:border-white/10"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-base font-bold text-ink transition-colors group-hover:text-primary">
+                              {trip.name}
+                            </h3>
+                            <Badge variant={trip.status === "open" ? "positive" : "secondary"}>
+                              {trip.status}
+                            </Badge>
+                          </div>
+
+                          {trip.origin || trip.destination ? (
+                            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} />
+                              {trip.origin || "Start"} → {trip.destination || "End"}
+                            </p>
+                          ) : null}
+
+                          {trip.start_date ? (
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              {format(new Date(`${trip.start_date}T00:00:00`), "dd MMM yyyy")}
+                              {trip.end_date
+                                ? ` – ${format(new Date(`${trip.end_date}T00:00:00`), "dd MMM")}`
+                                : ""}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5 dark:border-white/10">
+                          <AvatarStack
+                            members={members.map((m) => ({
+                              id: m.id,
+                              name: m.name,
+                              color: m.color,
+                            }))}
+                            max={4}
+                            size="sm"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="font-mono text-[11px]">
+                              {trip.join_code}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px] capitalize">
+                              {membership.role}
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    </Reveal>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 4. Features Grid */}
+          <section
+            id="features"
+            className="scroll-mt-16 border-t border-border/60 bg-surface-elevated/40 py-16 dark:border-white/10 dark:bg-surface-elevated/20 lg:py-28"
+          >
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal className="max-w-2xl space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  {LANDING_CONTENT.featuresSection.eyebrow}
+                </p>
+                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
+                  {LANDING_CONTENT.featuresSection.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {LANDING_CONTENT.featuresSection.subtitle}
+                </p>
+              </Reveal>
+
+              <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {LANDING_CONTENT.featuresSection.items.map((feature, idx) => {
+                  const Icon = FEATURE_ICON_MAP[feature.icon];
+                  return (
+                    <Reveal key={feature.id} index={idx}>
+                      <div className="flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.07)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-white/10">
+                        <div>
+                          <div
+                            className={cn(
+                              "inline-flex h-11 w-11 items-center justify-center rounded-[14px] border",
+                              TONE_CLASSES[feature.tone]
+                            )}
+                          >
+                            <Icon className="h-5 w-5" strokeWidth={1.75} />
+                          </div>
+                          <h3 className="mt-4 text-lg font-bold tracking-tight text-ink">
+                            {feature.title}
+                          </h3>
+                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            {feature.description}
+                          </p>
+                        </div>
+                        <p className="mt-5 border-t border-border/60 pt-3 font-mono text-[11px] font-medium text-muted-foreground dark:border-white/10">
+                          {feature.detail}
+                        </p>
+                      </div>
+                    </Reveal>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. How It Works */}
+          <section id="how-it-works" className="scroll-mt-16 py-16 lg:py-28">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal className="max-w-xl space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  {LANDING_CONTENT.howItWorks.eyebrow}
+                </p>
+                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
+                  {LANDING_CONTENT.howItWorks.title}
+                </h2>
+              </Reveal>
+
+              <div className="mt-12 grid gap-6 md:grid-cols-3">
+                {LANDING_CONTENT.howItWorks.steps.map((step, idx) => (
+                  <Reveal key={step.number} index={idx}>
+                    <div className="h-full rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.07)] transition-all duration-200 hover:-translate-y-1 dark:border-white/10">
+                      <span className="inline-flex rounded-[10px] bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
+                        {step.number}
+                      </span>
+                      <h3 className="mt-4 text-lg font-bold tracking-tight text-ink">
+                        {step.title}
                       </h3>
-                      <Badge variant={trip.status === "open" ? "positive" : "secondary"}>
-                        {trip.status}
-                      </Badge>
-                    </div>
-
-                    {trip.origin || trip.destination ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <MapPin className="h-3.5 w-3.5 text-primary" />
-                        {trip.origin || "Start"} → {trip.destination || "End"}
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        {step.description}
                       </p>
-                    ) : null}
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
 
-                    {trip.start_date ? (
-                      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {format(new Date(`${trip.start_date}T00:00:00`), "dd MMM yyyy")}
-                        {trip.end_date
-                          ? ` – ${format(new Date(`${trip.end_date}T00:00:00`), "dd MMM")}`
-                          : ""}
+          {/* 6. Bottom Conversion Card */}
+          <section className="py-16 lg:py-24">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal>
+                <div className="relative overflow-hidden rounded-[20px] border border-primary/20 bg-gradient-to-br from-primary/10 via-surface-elevated to-accent/10 p-8 shadow-soft dark:border-white/10 dark:from-primary/20 dark:via-surface-elevated dark:to-accent/15 sm:p-12">
+                  <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+                    <div className="max-w-xl space-y-3">
+                      <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+                        {LANDING_CONTENT.bottomCta.headline}
+                      </h2>
+                      <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                        {LANDING_CONTENT.bottomCta.description}
                       </p>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                    <AvatarStack
-                      members={members.map((m) => ({
-                        id: m.id,
-                        name: m.name,
-                        color: m.color,
-                      }))}
-                      max={4}
-                      size="sm"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="outline" className="font-mono text-[11px]">
-                        {trip.join_code}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px] capitalize">
-                        {membership.role}
-                      </Badge>
+                    </div>
+                    <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                      <Button
+                        size="lg"
+                        asChild
+                        className="rounded-[14px] shadow-float transition-transform duration-200 hover:-translate-y-0.5"
+                      >
+                        <Link href={LANDING_CONTENT.bottomCta.primaryCta.href}>
+                          <Plus className="h-5 w-5" strokeWidth={1.75} />
+                          {LANDING_CONTENT.bottomCta.primaryCta.label}
+                        </Link>
+                      </Button>
+                      <Button
+                        size="lg"
+                        variant="outline"
+                        asChild
+                        className="rounded-[14px] bg-surface-elevated/90 transition-transform duration-200 hover:-translate-y-0.5 dark:border-white/15"
+                      >
+                        <Link href={LANDING_CONTENT.bottomCta.secondaryCta.href}>
+                          {LANDING_CONTENT.bottomCta.secondaryCta.label}
+                          <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                        </Link>
+                      </Button>
                     </div>
                   </div>
-                </Link>
-              ))}
+                </div>
+              </Reveal>
             </div>
-          )}
-        </section>
+          </section>
+        </main>
 
-        {/* 3 Core Pillars */}
-        <section className="mt-14 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-card border border-border bg-surface-elevated p-5 shadow-soft">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-card bg-primary/10 text-primary">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <h2 className="mt-3 text-base font-bold text-ink">Drag-and-drop multi-stop routes</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Reorder stops, track travel modes, and visualize every leg on OpenStreetMap.
-            </p>
-          </div>
+        <LandingFooter />
 
-          <div className="rounded-card border border-border bg-surface-elevated p-5 shadow-soft">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-card bg-accent/10 text-accent">
-              <Split className="h-5 w-5" />
-            </div>
-            <h2 className="mt-3 text-base font-bold text-ink">Deterministic paise-first math</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Equal, exact, percentage, or weight splits computed in integer paise with zero
-              floating-point drift.
-            </p>
-          </div>
-
-          <div className="rounded-card border border-border bg-surface-elevated p-5 shadow-soft">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-card bg-positive/10 text-positive">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <h2 className="mt-3 text-base font-bold text-ink">Minimal settlement transfers</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Turn 20 messy group IOUs into 2 clean UPI-ready transfers when the trip closes.
-            </p>
-          </div>
-        </section>
-
-        <div className="mt-10 flex justify-center sm:hidden">
-          <Button variant="ghost" asChild>
-            <Link href="/design">
-              <Palette className="h-4 w-4" />
-              Explore /design styleguide
-            </Link>
-          </Button>
-        </div>
-      </main>
-
-      {/* Join Code Dialog */}
-      <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Join with invite code</DialogTitle>
-            <DialogDescription>
-              Paste the 6-character code shared by your trip organizer.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleJoinSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="invite-code">Trip code</Label>
-              <Input
-                id="invite-code"
-                placeholder="e.g. GOA428"
-                maxLength={6}
-                className="font-mono uppercase"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                required
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setJoinOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Continue</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
+        {/* Join Code Dialog */}
+        <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Join with invite code</DialogTitle>
+              <DialogDescription>
+                Paste the 6-character code shared by your trip organizer.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleJoinSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="invite-code">Trip code</Label>
+                <Input
+                  id="invite-code"
+                  placeholder="e.g. GOA428"
+                  maxLength={6}
+                  className="font-mono uppercase"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setJoinOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Continue</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </MotionConfig>
   );
 }

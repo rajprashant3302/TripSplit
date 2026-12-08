@@ -1,187 +1,150 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
-import { MapPin, Plane, TrainFront, Utensils } from "lucide-react";
+import dynamic from "next/dynamic";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { ArrowRight, MapPin, ShieldCheck, Split } from "lucide-react";
 
-import { Money } from "@/components/ui-kit/money";
+import { AnimatedMoney } from "@/components/ui-kit/animated-money";
+import { LANDING_CONTENT } from "@/content/landing";
 
-const ROUTE_PATH =
-  "M 34 176 C 90 176, 102 74, 174 74 C 246 74, 240 162, 314 152 C 378 143, 392 46, 466 48";
+const HeroLeafletMap = dynamic(() => import("@/components/landing/hero-leaflet-map"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-52 w-full items-center justify-center rounded-[14px] border border-border/70 bg-surface text-xs font-medium text-muted-foreground sm:h-60">
+      Loading India route map…
+    </div>
+  ),
+});
 
-const STOPS = [
-  { id: "blr", label: "Bengaluru", x: 34, y: 176, delay: 0.15, tag: "Start" },
-  { id: "cok", label: "Kochi", x: 174, y: 74, delay: 0.65, tag: "₹4,200" },
-  { id: "mun", label: "Munnar", x: 314, y: 152, delay: 1.1, tag: "₹6,850" },
-  { id: "goa", label: "Goa", x: 466, y: 48, delay: 1.55, tag: "Settled" },
-];
-
-/** Hero card with an animated self-drawing SVG multi-stop route and floating split preview. */
+/**
+ * Premium SaaS Hero preview card featuring a live Leaflet OpenStreetMap of India,
+ * JetBrains Mono count-up total spend, and Framer Motion scroll-parallax floating metric cards.
+ */
 export function AnimatedRouteHero() {
+  const cardRef = React.useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const [heroAmountPaise, setHeroAmountPaise] = React.useState(0);
+
+  // Count-up trigger from ₹0 -> ₹15,600 on initial mount (instant if reduced-motion)
+  React.useEffect(() => {
+    if (prefersReducedMotion) {
+      setHeroAmountPaise(LANDING_CONTENT.hero.preview.totalPaise);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setHeroAmountPaise(LANDING_CONTENT.hero.preview.totalPaise);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [prefersReducedMotion]);
+
+  const { scrollYProgress } = useScroll({
+    target: cardRef,
+    offset: ["start end", "end start"],
+  });
+
+  const floatLeftY = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [10, -14]
+  );
+  const floatRightY = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [16, -20]
+  );
+
   return (
-    <div className="relative overflow-hidden rounded-sheet border border-border bg-surface-elevated p-5 shadow-soft sm:p-6">
-      {/* Subtle decorative glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-pill bg-primary/15 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -left-12 h-44 w-44 rounded-pill bg-accent/15 blur-3xl"
-      />
-
-      <div className="relative flex items-center justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-            <MapPin className="h-3.5 w-3.5" />
-            4-Stop Western Ghats Loop
-          </span>
-          <p className="mt-1.5 text-sm font-semibold text-muted-foreground">
-            5 travelers · 12 expenses · 2 transfers to settle
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Group Total
-          </p>
-          <Money paise={3845000} tone="neutral" decimals="never" className="text-lg sm:text-xl" />
-        </div>
-      </div>
-
-      {/* Animated SVG Route */}
-      <div className="relative mt-4 rounded-card border border-border/70 bg-surface/70 p-3">
-        <svg
-          viewBox="0 0 500 220"
-          className="h-44 w-full overflow-visible sm:h-52"
-          role="img"
-          aria-label="Animated multi-stop travel route from Bengaluru to Goa"
-        >
-          <defs>
-            <linearGradient id="routeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#4F46E5" />
-              <stop offset="55%" stopColor="#FF6B4A" />
-              <stop offset="100%" stopColor="#10B981" />
-            </linearGradient>
-          </defs>
-
-          {/* Dashed background guide */}
-          <path
-            d={ROUTE_PATH}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeDasharray="6 6"
-            className="text-border"
-          />
-
-          {/* Self-drawing animated route line */}
-          <motion.path
-            d={ROUTE_PATH}
-            fill="none"
-            stroke="url(#routeGradient)"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0.4 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 1.7, ease: "easeInOut" }}
-          />
-
-          {/* Stop Pins + Labels */}
-          {STOPS.map((stop, idx) => (
-            <motion.g
-              key={stop.id}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: stop.delay, duration: 0.35, type: "spring", stiffness: 260 }}
-              style={{ transformOrigin: `${stop.x}px ${stop.y}px` }}
-            >
-              <circle
-                cx={stop.x}
-                cy={stop.y}
-                r="11"
-                className={
-                  idx === STOPS.length - 1
-                    ? "fill-positive/20"
-                    : idx === 0
-                      ? "fill-primary/20"
-                      : "fill-accent/20"
-                }
-              />
-              <circle
-                cx={stop.x}
-                cy={stop.y}
-                r="6"
-                className={
-                  idx === STOPS.length - 1
-                    ? "fill-positive stroke-surface-elevated"
-                    : idx === 0
-                      ? "fill-primary stroke-surface-elevated"
-                      : "fill-accent stroke-surface-elevated"
-                }
-                strokeWidth="2.5"
-              />
-              <text
-                x={stop.x}
-                y={stop.y > 120 ? stop.y + 24 : stop.y - 18}
-                textAnchor="middle"
-                className="fill-ink text-[12px] font-bold"
-              >
-                {stop.label}
-              </text>
-              <text
-                x={stop.x}
-                y={stop.y > 120 ? stop.y + 38 : stop.y - 32}
-                textAnchor="middle"
-                className="fill-muted-foreground font-mono text-[10px] font-semibold"
-              >
-                {stop.tag}
-              </text>
-            </motion.g>
-          ))}
-        </svg>
-      </div>
-
-      {/* Sample live activity strip */}
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="flex items-center justify-between rounded-card border border-border bg-surface px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <TrainFront className="h-4 w-4" />
+    <div ref={cardRef} className="relative">
+      {/* Main Glass Product Card */}
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="relative overflow-hidden rounded-[20px] border border-border/70 bg-surface-elevated/90 p-5 shadow-[0_2px_6px_rgba(11,16,32,0.04),0_20px_50px_-14px_rgba(79,70,229,0.16)] backdrop-blur-xl transition-transform duration-200 hover:-translate-y-1 dark:border-white/10 dark:bg-surface-elevated/80 sm:p-6"
+      >
+        {/* Header Row */}
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+              <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {LANDING_CONTENT.hero.preview.tripTitle}
             </span>
-            <div>
-              <p className="text-xs font-bold text-ink">Vande Bharat</p>
-              <p className="text-[11px] text-muted-foreground">Paid by Aarav</p>
-            </div>
+            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
+              {LANDING_CONTENT.hero.preview.tripSubtitle}
+            </p>
           </div>
-          <Money paise={420000} tone="neutral" decimals="never" className="text-xs" />
+          <div className="shrink-0 text-right">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Actual spend
+            </p>
+            <AnimatedMoney
+              paise={heroAmountPaise}
+              tone="neutral"
+              decimals="never"
+              durationMs={750}
+              className="text-lg font-extrabold sm:text-xl"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-card border border-border bg-surface px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-accent/10 text-accent">
-              <Utensils className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-ink">Fort Kochi Cafe</p>
-              <p className="text-[11px] text-muted-foreground">Split 5 ways</p>
-            </div>
-          </div>
-          <Money paise={245000} tone="neutral" decimals="never" className="text-xs" />
-        </div>
+        {/* Clean Uncluttered India Leaflet Map */}
+        <HeroLeafletMap />
 
-        <div className="flex items-center justify-between rounded-card border border-border bg-surface px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-positive/10 text-positive">
-              <Plane className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-ink">You get back</p>
-              <p className="text-[11px] text-muted-foreground">Minimum transfers</p>
+        {/* Parallax Floating Split & Settlement Summary Cards */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <motion.div
+            style={{ y: floatLeftY }}
+            className="flex items-start justify-between gap-3 rounded-[20px] border border-border/70 bg-surface/90 p-3.5 shadow-soft backdrop-blur-md transition-transform duration-200 hover:-translate-y-1 dark:border-white/10 dark:bg-surface/80"
+          >
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="bg-accent/12 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-accent">
+                <Split className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-ink">
+                  {LANDING_CONTENT.hero.preview.floatingExpenseTitle}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                  {LANDING_CONTENT.hero.preview.floatingExpenseNote}
+                </p>
+              </div>
             </div>
-          </div>
-          <Money paise={185000} showSign decimals="never" className="text-xs" />
+            <AnimatedMoney
+              paise={
+                prefersReducedMotion
+                  ? LANDING_CONTENT.hero.preview.floatingExpensePaise
+                  : heroAmountPaise > 0
+                    ? LANDING_CONTENT.hero.preview.floatingExpensePaise
+                    : 0
+              }
+              tone="neutral"
+              decimals="never"
+              className="shrink-0 text-xs font-bold"
+            />
+          </motion.div>
+
+          <motion.div
+            style={{ y: floatRightY }}
+            className="flex items-start gap-2.5 rounded-[20px] border border-positive/25 bg-positive/10 p-3.5 shadow-soft backdrop-blur-md transition-transform duration-200 hover:-translate-y-1 dark:border-positive/20 dark:bg-positive/10"
+          >
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-positive/15 text-positive">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-xs font-bold text-ink">
+                  {LANDING_CONTENT.hero.preview.floatingSettleTitle}
+                </p>
+                <ArrowRight className="h-3 w-3 shrink-0 text-positive" strokeWidth={1.75} />
+              </div>
+              <p className="mt-0.5 line-clamp-1 font-mono text-[11px] font-medium text-positive">
+                {LANDING_CONTENT.hero.preview.floatingSettleNote}
+              </p>
+            </div>
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

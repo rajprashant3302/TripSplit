@@ -171,6 +171,8 @@ export default function MovieLeafletMap({
 
   const validStops = React.useMemo(() => orderedStops.filter(isValidCoord), [orderedStops]);
   const overview = React.useMemo(() => computeTripOverview(validStops), [validStops]);
+  const initialOverviewRef = React.useRef(overview);
+  const lastCameraRef = React.useRef<{ lat: number; lng: number; zoom: number } | null>(null);
 
   const stopIndexById = React.useMemo(() => {
     const map = new Map<string, number>();
@@ -185,11 +187,12 @@ export default function MovieLeafletMap({
     [offlineIndia.projectedStops]
   );
 
-  // Initialize Leaflet map with fractional continuous zoom (`zoomSnap: 0`) & Voyager tiles
+  // Initialize Leaflet map ONCE on mount (`[]`) with fractional continuous zoom (`zoomSnap: 0`)
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
+    const startCam = initialOverviewRef.current;
     const map = L.map(el, {
       zoomControl: false,
       attributionControl: false,
@@ -201,17 +204,13 @@ export default function MovieLeafletMap({
       touchZoom: false,
       zoomSnap: 0,
       fadeAnimation: false,
-    }).setView(overview.center, overview.zoom);
+    }).setView(startCam.center, startCam.zoom);
 
-    const tileLayer = L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      {
-        maxZoom: 18,
-        keepBuffer: 6,
-        updateWhenZooming: false,
-        crossOrigin: true,
-      }
-    );
+    const tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      keepBuffer: 6,
+      updateWhenZooming: false,
+    });
 
     tileLayer.on("tileload", () => {
       tileLoadedOnceRef.current = true;
@@ -221,7 +220,7 @@ export default function MovieLeafletMap({
 
     tileLayer.on("tileerror", () => {
       tileErrorCountRef.current += 1;
-      if (!tileLoadedOnceRef.current && tileErrorCountRef.current >= 4) {
+      if (!tileLoadedOnceRef.current && tileErrorCountRef.current >= 16) {
         setTilesUnavailable(true);
       }
     });
@@ -245,7 +244,7 @@ export default function MovieLeafletMap({
       map.remove();
       mapRef.current = null;
     };
-  }, [overview.center, overview.zoom]);
+  }, []);
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -342,8 +341,17 @@ export default function MovieLeafletMap({
       }
     }
 
+    const prevCam = lastCameraRef.current;
+    if (
+      prevCam &&
+      Math.abs(camLat - prevCam.lat) < 1e-5 &&
+      Math.abs(camLng - prevCam.lng) < 1e-5 &&
+      Math.abs(camZoom - prevCam.zoom) < 0.002
+    ) {
+      return;
+    }
+    lastCameraRef.current = { lat: camLat, lng: camLng, zoom: camZoom };
     map.setView([camLat, camLng], camZoom, { animate: false });
-    setMapTick((v) => v + 1);
   }, [activeScene, overview, prefersReducedMotion, travelProgress, validStops]);
 
   const travelPayload =
@@ -543,16 +551,36 @@ export default function MovieLeafletMap({
     const ids = new Set<string>();
     if (!activeScene) return ids;
     if (activeScene.type === "travel" && travelPayload) {
-      ids.add(travelPayload.fromStopId);
       ids.add(travelPayload.toStopId);
+      const pFrom = screenStopPts.get(travelPayload.fromStopId);
+      const pTo = screenStopPts.get(travelPayload.toStopId);
+      if (!pFrom || !pTo || Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y) >= 85) {
+        ids.add(travelPayload.fromStopId);
+      }
     } else if (activeScene.type === "arrive" && activePayloadStopId) {
       ids.add(activePayloadStopId);
     } else if (orderedStops.length > 0) {
-      ids.add(orderedStops[0]!.id);
-      if (orderedStops.length > 1) ids.add(orderedStops[orderedStops.length - 1]!.id);
+      const startStop = orderedStops[0]!;
+      ids.add(startStop.id);
+      // Label the furthest stop geographically from origin so round-trips don't collide on origin
+      const pStart = screenStopPts.get(startStop.id);
+      let furthestId: string | null = null;
+      let maxPixelDist = 75;
+      for (let i = 1; i < orderedStops.length; i += 1) {
+        const cand = orderedStops[i]!;
+        const pCand = screenStopPts.get(cand.id);
+        if (pStart && pCand) {
+          const d = Math.hypot(pCand.x - pStart.x, pCand.y - pStart.y);
+          if (d > maxPixelDist) {
+            maxPixelDist = d;
+            furthestId = cand.id;
+          }
+        }
+      }
+      if (furthestId) ids.add(furthestId);
     }
     return ids;
-  }, [activePayloadStopId, activeScene, orderedStops, travelPayload]);
+  }, [activePayloadStopId, activeScene, orderedStops, screenStopPts, travelPayload]);
 
   const highlightedStopId =
     activeScene?.type === "arrive" ? activePayloadStopId : (travelPayload?.toStopId ?? null);

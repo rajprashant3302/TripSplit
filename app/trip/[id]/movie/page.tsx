@@ -44,6 +44,82 @@ export default function TripMoviePage() {
     );
   }, [derived, data?.settlements, data?.trip.status]);
 
+  const movieTrip = React.useMemo(
+    () =>
+      data
+        ? {
+            id: data.trip.id,
+            name: data.trip.name,
+            origin: data.trip.origin,
+            destination: data.trip.destination,
+            startDate: data.trip.start_date,
+            endDate: data.trip.end_date,
+            timezone: data.trip.timezone,
+            currency: data.trip.currency,
+            createdAt: data.trip.created_at,
+          }
+        : null,
+    [data]
+  );
+
+  const movieMembers = React.useMemo(
+    () =>
+      (data?.members ?? []).map((m) => ({
+        id: m.id,
+        name: m.name,
+        color: m.color,
+        joinedAt: m.joined_at,
+        leftAt: m.left_at,
+        role: m.role,
+      })),
+    [data?.members]
+  );
+
+  const movieStops = React.useMemo(
+    () =>
+      (data?.stops ?? []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        position: Number(s.position),
+        lat: s.lat,
+        lng: s.lng,
+        arriveAt: s.arrive_at,
+        departAt: s.depart_at,
+        stayMinutes: s.stay_minutes,
+        mode_to_next: s.mode_to_next,
+        notes: s.notes,
+      })),
+    [data?.stops]
+  );
+
+  const movieExpenses = React.useMemo(
+    () =>
+      (data?.expenses ?? []).map((e) => ({
+        id: e.id,
+        title: e.title,
+        category: e.category,
+        amountMinor: Number(e.amount_minor),
+        paidBy: e.paid_by,
+        spentAt: e.spent_at,
+        participants: e.expense_shares.map((s) => s.member_id),
+        kind: e.kind,
+        splitType: e.split_type,
+        hasForced: e.expense_shares.some((s) => s.forced),
+      })),
+    [data?.expenses]
+  );
+
+  const movieBalances = React.useMemo(
+    () =>
+      (derived?.ledger ?? []).map((entry) => ({
+        memberId: entry.balance.memberId,
+        paid: entry.balance.paid,
+        owed: entry.balance.owed,
+        net: entry.balance.net,
+      })),
+    [derived?.ledger]
+  );
+
   if (tripQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -69,7 +145,7 @@ export default function TripMoviePage() {
 
   if (!data || !derived) return null;
 
-  const { trip, members, stops, expenses } = data;
+  const { trip, stops, expenses } = data;
 
   return (
     <div className="space-y-5">
@@ -117,62 +193,18 @@ export default function TripMoviePage() {
             </Button>
           }
         />
-      ) : (
+      ) : movieTrip ? (
         <TripMovie
-          trip={{
-            id: trip.id,
-            name: trip.name,
-            origin: trip.origin,
-            destination: trip.destination,
-            startDate: trip.start_date,
-            endDate: trip.end_date,
-            timezone: trip.timezone,
-            currency: trip.currency,
-            createdAt: trip.created_at,
-          }}
-          members={members.map((m) => ({
-            id: m.id,
-            name: m.name,
-            color: m.color,
-            joinedAt: m.joined_at,
-            leftAt: m.left_at,
-            role: m.role,
-          }))}
-          stops={stops.map((s) => ({
-            id: s.id,
-            name: s.name,
-            position: Number(s.position),
-            lat: s.lat,
-            lng: s.lng,
-            arriveAt: s.arrive_at,
-            departAt: s.depart_at,
-            stayMinutes: s.stay_minutes,
-            mode_to_next: s.mode_to_next,
-            notes: s.notes,
-          }))}
-          expenses={expenses.map((e) => ({
-            id: e.id,
-            title: e.title,
-            category: e.category,
-            amountMinor: Number(e.amount_minor),
-            paidBy: e.paid_by,
-            spentAt: e.spent_at,
-            participants: e.expense_shares.map((s) => s.member_id),
-            kind: e.kind,
-            splitType: e.split_type,
-            hasForced: e.expense_shares.some((s) => s.forced),
-          }))}
+          trip={movieTrip}
+          members={movieMembers}
+          stops={movieStops}
+          expenses={movieExpenses}
           settlements={optimalSettlements}
           totalSpentMinor={derived.totalSpentMinor}
           plannedTotalMinor={derived.plannedTotalMinor}
-          memberBalances={derived.ledger.map((entry) => ({
-            memberId: entry.balance.memberId,
-            paid: entry.balance.paid,
-            owed: entry.balance.owed,
-            net: entry.balance.net,
-          }))}
+          memberBalances={movieBalances}
         />
-      )}
+      ) : null}
     </div>
   );
 }
