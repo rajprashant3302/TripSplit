@@ -80,7 +80,7 @@ export default function TripMoviePage() {
             Trip Movie
           </h2>
           <p className="text-xs text-muted-foreground">
-            Animated route &amp; expense story for {trip.name} — runs 100% locally in SVG.
+            Animated India route map &amp; full-screen expense scenes for {trip.name}.
           </p>
         </div>
 

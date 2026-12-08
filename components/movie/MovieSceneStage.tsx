@@ -94,34 +94,28 @@ export function MapCaptionOverlay({
     const p = scene.payload as IntroScenePayload;
     const dateRange = formatDateRange(tripStartDate, tripEndDate);
     return (
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            Across India · {p.dayCount} Days
-          </span>
-          {dateRange ? (
-            <Badge variant="secondary" className="font-mono text-[11px]">
-              {dateRange}
-            </Badge>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">{p.title}</h3>
-            <p className="text-xs text-muted-foreground">
-              {p.origin} → {p.destination} · {p.stopNames.length} stops · {p.memberCount} travelers
-            </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-primary">
+            <Sparkles className="h-3 w-3 shrink-0" />
+            <span>{p.dayCount} Days</span>
+            {dateRange ? (
+              <span className="font-mono text-muted-foreground">· {dateRange}</span>
+            ) : null}
           </div>
-          {typeof totalSpentMinor === "number" ? (
-            <div className="rounded-card border border-primary/20 bg-primary/10 px-3 py-1.5 text-right">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
-                Total spent
-              </p>
-              <Money paise={totalSpentMinor} tone="neutral" className="text-sm font-extrabold" />
-            </div>
-          ) : null}
+          <h3 className="truncate text-base font-extrabold tracking-tight text-ink sm:text-lg">
+            {p.title}
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {p.origin} → {p.destination} · {p.stopNames.length} stops
+          </p>
         </div>
+        {typeof totalSpentMinor === "number" && totalSpentMinor > 0 ? (
+          <div className="shrink-0 rounded-card border border-primary/20 bg-primary/10 px-2.5 py-1 text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Total</p>
+            <Money paise={totalSpentMinor} tone="neutral" className="text-sm font-extrabold" />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -129,13 +123,10 @@ export function MapCaptionOverlay({
   if (scene.type === "travel") {
     const p = scene.payload as TravelScenePayload;
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Relocating across India</p>
-          <p className="text-sm font-extrabold text-ink sm:text-base">
-            {p.fromStopName} → {p.toStopName}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <p className="text-sm font-extrabold text-ink sm:text-base">
+          {p.fromStopName} → {p.toStopName}
+        </p>
         <div className="flex items-center gap-2">
           {p.distanceKm !== null ? (
             <span className="font-mono text-xs text-muted-foreground">{p.distanceKm} km</span>
@@ -149,12 +140,14 @@ export function MapCaptionOverlay({
   if (scene.type === "arrive") {
     const p = scene.payload as ArriveScenePayload;
     return (
-      <div>
-        <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
-          <MapPin className="h-3.5 w-3.5" />
-          Arrived at Stop {p.stopIndex + 1}
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink sm:text-sm">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+          <span>{p.stopName}</span>
+          <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+            · Stop {p.stopIndex + 1}
+          </span>
         </div>
-        <p className="text-base font-extrabold text-ink">{p.stopName}</p>
         {p.notes ? <p className="line-clamp-1 text-xs text-muted-foreground">{p.notes}</p> : null}
       </div>
     );
@@ -209,13 +202,13 @@ export function FullScreenScenarioStage({
           <rect x="0" y="680" width="1600" height="220" fill="#059669" opacity="0.2" />
         </svg>
 
-        <div className="relative z-10 flex justify-center pt-4">
+        <div className="relative z-10 flex pt-1">
           <Badge
             variant="positive"
-            className="px-4 py-1.5 text-xs font-extrabold shadow-soft sm:text-sm"
+            className="px-3.5 py-1 text-xs font-extrabold shadow-soft sm:text-sm"
           >
-            {p.memberName} joined on Day {p.dayNumber}
-            {p.stopName ? ` · ${p.stopName}` : ""}
+            {p.memberName} joined · Day {p.dayNumber}
+            {p.stopName ? ` (${p.stopName})` : ""}
           </Badge>
         </div>
 
@@ -231,16 +224,13 @@ export function FullScreenScenarioStage({
           >
             {joiner ? (
               <div
-                className="h-24 w-24 overflow-hidden rounded-pill bg-surface-elevated shadow-float sm:h-32 sm:w-32"
+                className="h-24 w-24 overflow-hidden rounded-pill bg-surface-elevated shadow-float sm:h-28 sm:w-28"
                 style={{ border: `4px solid ${joiner.color}` }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={joiner.uri} alt={joiner.name} className="h-full w-full object-cover" />
               </div>
             ) : null}
-            <span className="rounded-pill bg-positive px-3 py-1 text-xs font-extrabold text-white shadow-sm">
-              {p.memberName} arrived!
-            </span>
           </motion.div>
 
           <div className="flex items-center -space-x-3 sm:-space-x-4">
@@ -267,14 +257,14 @@ export function FullScreenScenarioStage({
     const leaver = avatarById.get(p.memberId);
 
     return (
-      <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#FEF3C7] via-[#FDE68A]/50 to-[#F3EAD4] p-6 dark:from-[#1E1B4B] dark:via-[#231F48] dark:to-[#181B30]">
-        <div className="relative z-10 flex justify-center pt-4">
+      <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#FEF3C7] via-[#FDE68A]/50 to-[#F3EAD4] p-5 dark:from-[#1E1B4B] dark:via-[#231F48] dark:to-[#181B30]">
+        <div className="relative z-10 flex pt-1">
           <Badge
             variant="warning"
-            className="px-4 py-1.5 text-xs font-extrabold shadow-soft sm:text-sm"
+            className="px-3.5 py-1 text-xs font-extrabold shadow-soft sm:text-sm"
           >
-            {p.memberName} headed back on Day {p.dayNumber}
-            {p.stopName ? ` · near ${p.stopName}` : ""}
+            {p.memberName} left · Day {p.dayNumber}
+            {p.stopName ? ` (${p.stopName})` : ""}
           </Badge>
         </div>
 
@@ -285,30 +275,25 @@ export function FullScreenScenarioStage({
               prefersReducedMotion ? { opacity: 1 } : { x: [-40, 10, 140], opacity: [1, 1, 0.25] }
             }
             transition={{ duration: 2.0, ease: "easeInOut" }}
-            className="flex flex-col items-center gap-3"
+            className="flex items-center gap-3"
           >
-            <div className="flex items-center gap-2">
-              {leaver ? (
-                <div
-                  className="h-24 w-24 overflow-hidden rounded-pill bg-surface-elevated shadow-float sm:h-32 sm:w-32"
-                  style={{ border: `4px solid ${leaver.color}` }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={leaver.uri} alt={leaver.name} className="h-full w-full object-cover" />
-                </div>
-              ) : null}
-              <motion.span
-                animate={prefersReducedMotion ? undefined : { rotate: [0, 26, -12, 26, 0] }}
-                transition={{ duration: 0.7, repeat: Infinity }}
-                className="text-4xl sm:text-5xl"
-                aria-hidden="true"
+            {leaver ? (
+              <div
+                className="h-24 w-24 overflow-hidden rounded-pill bg-surface-elevated shadow-float sm:h-28 sm:w-28"
+                style={{ border: `4px solid ${leaver.color}` }}
               >
-                👋
-              </motion.span>
-            </div>
-            <p className="rounded-pill bg-surface-elevated px-4 py-1 text-xs font-extrabold text-ink shadow-sm">
-              Safe travels, {p.memberName}!
-            </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={leaver.uri} alt={leaver.name} className="h-full w-full object-cover" />
+              </div>
+            ) : null}
+            <motion.span
+              animate={prefersReducedMotion ? undefined : { rotate: [0, 26, -12, 26, 0] }}
+              transition={{ duration: 0.7, repeat: Infinity }}
+              className="text-4xl sm:text-5xl"
+              aria-hidden="true"
+            >
+              👋
+            </motion.span>
           </motion.div>
         </div>
       </div>
@@ -419,29 +404,15 @@ function FullScreenExpenseScene({
           ))}
         </svg>
 
-        {/* Top header badge + payer coin pop */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-8 sm:pt-6">
+        {/* Top context badge (single clean chip) */}
+        <div className="relative z-10 flex items-center pt-0.5">
           <Badge
             variant="default"
-            className="gap-1.5 bg-accent px-3.5 py-1 text-xs font-extrabold text-white shadow-soft"
+            className="gap-1.5 bg-accent px-3 py-1 text-xs font-extrabold text-white shadow-soft"
           >
             <Utensils className="h-3.5 w-3.5" />
-            Dining in {payload.stopName} · Day {payload.dayNumber}
+            {payload.stopName}
           </Badge>
-
-          <div className="flex items-center gap-2 rounded-pill border border-warning/40 bg-surface-elevated/95 px-3.5 py-1.5 shadow-soft">
-            <motion.span
-              initial={prefersReducedMotion ? false : { scale: 0, y: 8 }}
-              animate={prefersReducedMotion ? undefined : { scale: [0.8, 1.25, 1], y: [6, -6, 0] }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-pill bg-warning text-xs font-extrabold text-white"
-            >
-              ₹
-            </motion.span>
-            <span className="text-xs font-extrabold text-ink sm:text-sm">
-              {payerName} paid {payerAmount}
-            </span>
-          </div>
         </div>
 
         {/* Seated crew avatars chewing around the table */}
@@ -449,7 +420,6 @@ function FullScreenExpenseScene({
           {participants.map((id, idx) => {
             const av = avatarById.get(id);
             if (!av) return null;
-            const isPayer = id === payerId;
             return (
               <motion.div
                 key={id}
@@ -468,22 +438,38 @@ function FullScreenExpenseScene({
                 </div>
                 <span className="rounded-pill bg-surface-elevated/90 px-2.5 py-0.5 text-[11px] font-bold text-ink shadow-sm">
                   {av.name}
-                  {isPayer ? " · ₹" : ""}
                 </span>
               </motion.div>
             );
           })}
         </div>
 
-        {/* Bottom merged captions card */}
-        <div className="bg-surface-elevated/92 relative z-10 mx-auto w-full max-w-xl rounded-sheet border border-border px-4 py-2.5 shadow-soft backdrop-blur-md">
-          <ul className="space-y-0.5 text-xs font-semibold text-ink sm:text-sm">
-            {payload.captions.slice(0, 3).map((cap) => (
-              <li key={cap} className="truncate">
-                • {cap}
-              </li>
-            ))}
-          </ul>
+        {/* Single focused bottom bill strip */}
+        <div className="bg-surface-elevated/92 relative z-10 mx-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-sheet border border-border px-4 py-2.5 shadow-soft backdrop-blur-md">
+          {payload.captions.length <= 1 && headline ? (
+            <>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-ink">{headline.title}</p>
+                <p className="text-xs text-muted-foreground">Paid by {payerName}</p>
+              </div>
+              <motion.span
+                initial={prefersReducedMotion ? false : { scale: 0.7 }}
+                animate={prefersReducedMotion ? undefined : { scale: [0.85, 1.12, 1] }}
+                transition={{ duration: 0.45 }}
+                className="shrink-0 rounded-pill bg-warning px-3 py-1 font-mono text-xs font-extrabold text-white shadow-sm sm:text-sm"
+              >
+                {payerAmount}
+              </motion.span>
+            </>
+          ) : (
+            <ul className="space-y-0.5 text-xs font-semibold text-ink sm:text-sm">
+              {payload.captions.slice(0, 3).map((cap) => (
+                <li key={cap} className="truncate">
+                  • {cap}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     );
@@ -545,13 +531,10 @@ function FullScreenExpenseScene({
           )}
         </svg>
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-8 sm:pt-6">
-          <Badge className="gap-1.5 bg-indigo-500 px-3.5 py-1 text-xs font-extrabold text-white shadow-soft">
+        <div className="relative z-10 flex items-center pt-0.5">
+          <Badge className="gap-1.5 bg-indigo-500 px-3 py-1 text-xs font-extrabold text-white shadow-soft">
             <BedDouble className="h-3.5 w-3.5" />
-            Hotel Stay · {payload.stopName}
-          </Badge>
-          <Badge variant="secondary" className="bg-white/15 font-mono text-xs text-white">
-            {payerName} paid {payerAmount}
+            {payload.stopName} Stay
           </Badge>
         </div>
 
@@ -590,14 +573,29 @@ function FullScreenExpenseScene({
           })}
         </div>
 
-        <div className="relative z-10 mx-auto w-full max-w-xl rounded-sheet border border-white/15 bg-slate-950/80 px-4 py-2.5 text-white backdrop-blur-md">
-          <ul className="space-y-0.5 text-xs font-semibold sm:text-sm">
-            {payload.captions.slice(0, 3).map((cap) => (
-              <li key={cap} className="truncate">
-                • {cap}
-              </li>
-            ))}
-          </ul>
+        <div className="relative z-10 mx-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-sheet border border-white/15 bg-slate-950/80 px-4 py-2.5 text-white backdrop-blur-md">
+          {payload.captions.length <= 1 && headline ? (
+            <>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold">{headline.title}</p>
+                <p className="text-xs text-slate-300">
+                  Paid by {payerName}
+                  {headline.kind === "planned" ? " · Planned" : ""}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-pill bg-indigo-500 px-3 py-1 font-mono text-xs font-extrabold text-white sm:text-sm">
+                {payerAmount}
+              </span>
+            </>
+          ) : (
+            <ul className="space-y-0.5 text-xs font-semibold sm:text-sm">
+              {payload.captions.slice(0, 3).map((cap) => (
+                <li key={cap} className="truncate">
+                  • {cap}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     );
@@ -703,16 +701,13 @@ function FullScreenExpenseScene({
         )}
       </svg>
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-8 sm:pt-6">
+      <div className="relative z-10 flex items-center pt-0.5">
         <Badge
           variant="secondary"
-          className="gap-1.5 bg-surface-elevated/95 px-3.5 py-1 text-xs font-extrabold shadow-soft"
+          className="gap-1.5 bg-surface-elevated/95 px-3 py-1 text-xs font-extrabold shadow-soft"
         >
           {theme.icon}
-          {theme.label} · Day {payload.dayNumber}
-        </Badge>
-        <Badge variant="default" className="font-mono text-xs shadow-soft">
-          {payerName} paid {payerAmount}
+          {theme.label}
         </Badge>
       </div>
 
@@ -731,8 +726,8 @@ function FullScreenExpenseScene({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={payerAv.uri} alt={payerAv.name} className="h-full w-full object-cover" />
             </div>
-            <span className="rounded-pill bg-primary px-3 py-0.5 text-xs font-extrabold text-white shadow-sm">
-              {payerAv.name} · Paid {payerAmount}
+            <span className="rounded-pill bg-surface-elevated/90 px-2.5 py-0.5 text-[11px] font-bold text-ink shadow-sm">
+              {payerAv.name}
             </span>
           </motion.div>
         ) : null}
@@ -748,6 +743,7 @@ function FullScreenExpenseScene({
                   key={id}
                   className="h-14 w-14 overflow-hidden rounded-pill bg-surface-elevated shadow-soft sm:h-20 sm:w-20"
                   style={{ border: `3.5px solid ${av.color}` }}
+                  title={av.name}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={av.uri} alt={av.name} className="h-full w-full object-cover" />
@@ -757,14 +753,26 @@ function FullScreenExpenseScene({
         </div>
       </div>
 
-      <div className="bg-surface-elevated/92 relative z-10 mx-auto w-full max-w-xl rounded-sheet border border-border px-4 py-2.5 shadow-soft backdrop-blur-md">
-        <ul className="space-y-0.5 text-xs font-semibold text-ink sm:text-sm">
-          {payload.captions.slice(0, 3).map((cap) => (
-            <li key={cap} className="truncate">
-              • {cap}
-            </li>
-          ))}
-        </ul>
+      <div className="bg-surface-elevated/92 relative z-10 mx-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-sheet border border-border px-4 py-2.5 shadow-soft backdrop-blur-md">
+        {payload.captions.length <= 1 && headline ? (
+          <>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-ink">{headline.title}</p>
+              <p className="text-xs text-muted-foreground">Paid by {payerName}</p>
+            </div>
+            <span className="shrink-0 rounded-pill bg-primary px-3 py-1 font-mono text-xs font-extrabold text-white shadow-sm sm:text-sm">
+              {payerAmount}
+            </span>
+          </>
+        ) : (
+          <ul className="space-y-0.5 text-xs font-semibold text-ink sm:text-sm">
+            {payload.captions.slice(0, 3).map((cap) => (
+              <li key={cap} className="truncate">
+                • {cap}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
@@ -804,16 +812,16 @@ function FullScreenSettlementOutro({
 
   return (
     <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#EEF2FF] via-[#F8FAFC] to-[#ECFDF5] p-4 dark:from-[#0F172A] dark:via-[#161E3A] dark:to-[#0C2621] sm:p-6">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-8 sm:pt-6">
+      <div className="relative z-10 flex items-center gap-2 pt-0.5">
         <span className="truncate text-sm font-extrabold text-ink sm:text-base">{title}</span>
-        <Badge variant="positive" className="px-3.5 py-1 text-xs font-extrabold shadow-soft">
+        <Badge variant="positive" className="px-2.5 py-0.5 text-[11px] font-extrabold">
           {paymentLabel}
         </Badge>
       </div>
 
       {/* Main Circular Settlement SVG + Transfer Cards */}
       <div className="relative z-10 grid flex-1 items-center gap-4 md:grid-cols-12">
-        <div className="flex justify-center md:col-span-7">
+        <div className="flex justify-center md:col-span-6">
           <svg viewBox="0 0 840 450" className="h-44 w-full max-w-md sm:h-60" aria-hidden="true">
             <defs>
               <marker
@@ -856,42 +864,20 @@ function FullScreenSettlementOutro({
               const from = posById.get(t.from);
               const to = posById.get(t.to);
               if (!from || !to) return null;
-              const mx = (from.x + to.x) / 2;
-              const my = (from.y + to.y) / 2;
               return (
-                <g key={`${t.from}-${t.to}-${idx}`}>
-                  <motion.line
-                    x1={from.x}
-                    y1={from.y}
-                    x2={to.x}
-                    y2={to.y}
-                    stroke="#10B981"
-                    strokeWidth="4"
-                    markerEnd="url(#full-settle-arrow)"
-                    initial={prefersReducedMotion ? false : { pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.7, delay: idx * 0.2 }}
-                  />
-                  <rect
-                    x={mx - 42}
-                    y={my - 14}
-                    width="84"
-                    height="24"
-                    rx="12"
-                    fill="#0B1020"
-                    opacity="0.88"
-                  />
-                  <text
-                    x={mx}
-                    y={my + 2}
-                    textAnchor="middle"
-                    fontSize="13"
-                    fontWeight="800"
-                    fill="#FFFFFF"
-                  >
-                    {formatPaiseToINR(t.amountMinor)}
-                  </text>
-                </g>
+                <motion.line
+                  key={`${t.from}-${t.to}-${idx}`}
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  stroke="#10B981"
+                  strokeWidth="4"
+                  markerEnd="url(#full-settle-arrow)"
+                  initial={prefersReducedMotion ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.7, delay: idx * 0.2 }}
+                />
               );
             })}
 
@@ -917,7 +903,7 @@ function FullScreenSettlementOutro({
           </svg>
         </div>
 
-        <div className="space-y-2 md:col-span-5">
+        <div className="space-y-2 md:col-span-6">
           {settlements.length === 0 ? (
             <div className="rounded-card border border-positive/30 bg-surface-elevated/90 p-3.5 text-center text-xs font-bold text-positive shadow-soft sm:text-sm">
               Everyone is settled — 0 transfers needed!
