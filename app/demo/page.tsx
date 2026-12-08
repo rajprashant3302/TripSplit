@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  Film,
   GitBranch,
   MapPin,
   Receipt,
@@ -322,6 +323,12 @@ export default function DemoPage() {
                   <Link href={`/trip/${rajasthan.trip.id}/report`}>
                     <BarChart3 className="h-4 w-4" />
                     Report
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/trip/${rajasthan.trip.id}/movie`}>
+                    <Film className="h-4 w-4 text-primary" />
+                    Watch Trip Movie
                   </Link>
                 </Button>
               </div>

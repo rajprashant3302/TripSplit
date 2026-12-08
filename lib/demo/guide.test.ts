@@ -46,7 +46,7 @@ describe("evaluateDemoGuideSteps", () => {
       connectionCount: 1,
     });
 
-    expect(steps.map((s) => s.completed)).toEqual([false, false, false, false, false]);
+    expect(steps.map((s) => s.completed)).toEqual([false, false, false, false, false, false]);
   });
 
   it("auto-checks each step as matching user interactions happen", () => {
@@ -61,8 +61,9 @@ describe("evaluateDemoGuideSteps", () => {
       members: BASE_MEMBERS,
       onlineCount: 1,
       connectionCount: 2,
+      localProgress: { watchedMovie: true },
     });
 
-    expect(steps.map((s) => s.completed)).toEqual([true, true, true, true, true]);
+    expect(steps.map((s) => s.completed)).toEqual([true, true, true, true, true, true]);
   });
 });

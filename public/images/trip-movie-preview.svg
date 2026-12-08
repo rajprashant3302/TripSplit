@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="TripSplit Animated Trip Movie Preview">
+  <defs>
+    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF5E8" />
+      <stop offset="100%" stop-color="#ECE0C4" />
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#FF6B4A" />
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" rx="28" fill="url(#land)" />
+  <path d="M160 120 L340 220 L490 290 L570 305 L690 410" fill="none" stroke="#10B981" stroke-width="6" stroke-dasharray="10 10" stroke-linecap="round" />
+  <path d="M690 410 Q480 120 180 140" fill="none" stroke="#4F46E5" stroke-width="6" stroke-dasharray="12 10" stroke-linecap="round" />
+  <path d="M690 410 L180 140" fill="none" stroke="#0F172A" stroke-opacity="0.18" stroke-width="4" stroke-dasharray="8 8" />
+  <g transform="translate(160,120)">
+    <circle r="10" fill="#4F46E5" stroke="#FFF" stroke-width="3" />
+    <rect x="-38" y="-42" width="76" height="24" rx="12" fill="#FFF" stroke="#D5C9AE" />
+    <text x="0" y="-26" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="700" fill="#0B1020">1. Delhi</text>
+  </g>
+  <g transform="translate(340,220)">
+    <circle r="10" fill="#4F46E5" stroke="#FFF" stroke-width="3" />
+    <rect x="-44" y="-42" width="88" height="24" rx="12" fill="#FFF" stroke="#D5C9AE" />
+    <text x="0" y="-26" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="700" fill="#0B1020">2. Jaipur</text>
+  </g>
+  <g transform="translate(490,290)">
+    <circle r="10" fill="#4F46E5" stroke="#FFF" stroke-width="3" />
+    <rect x="-42" y="-42" width="84" height="24" rx="12" fill="#FFF" stroke="#D5C9AE" />
+    <text x="0" y="-26" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="700" fill="#0B1020">3. Ajmer</text>
+  </g>
+  <g transform="translate(690,410)">
+    <circle r="12" fill="#4F46E5" stroke="#FFF" stroke-width="3" />
+    <rect x="-48" y="-44" width="96" height="24" rx="12" fill="#FFF" stroke="#D5C9AE" />
+    <text x="0" y="-28" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="700" fill="#0B1020">5. Udaipur</text>
+  </g>
+  <g transform="translate(430,192) rotate(-145)">
+    <path d="M18 0 L7 -4 L-4 -16 L-8 -16 L-2 -3 L-12 -3 L-16 -8 L-19 -8 L-16 0 L-19 8 L-16 8 L-12 3 L-2 3 L-8 16 L-4 16 L7 4 Z" fill="#4F46E5" stroke="#FFF" stroke-width="2" />
+  </g>
+  <rect x="36" y="400" width="440" height="106" rx="18" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" />
+  <text x="58" y="432" font-family="system-ui" font-size="12" font-weight="800" fill="#4F46E5">RAJASTHAN TRIP · DAY 1-6 MOVIE</text>
+  <text x="58" y="458" font-family="system-ui" font-size="17" font-weight="800" fill="#0B1020">Delhi → Jaipur → Ajmer → Pushkar → Udaipur</text>
+  <rect x="58" y="476" width="380" height="8" rx="4" fill="#E2E8F0" />
+  <rect x="58" y="476" width="260" height="8" rx="4" fill="url(#bar)" />
+</svg>

@@ -8,6 +8,7 @@ import {
   Award,
   Calendar,
   Download,
+  Film,
   Flame,
   HeartHandshake,
   MapPin,
@@ -215,6 +216,12 @@ export default function TripReportPage() {
             <Link href={`/trip/${trip.id}/wrapped`}>
               <Sparkles className="h-4 w-4 text-accent" />
               Wrapped
+            </Link>
+          </Button>
+          <Button variant={trip.status === "closed" ? "default" : "outline"} size="sm" asChild>
+            <Link href={`/trip/${trip.id}/movie`}>
+              <Film className="h-4 w-4" />
+              Watch Trip Movie
             </Link>
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>

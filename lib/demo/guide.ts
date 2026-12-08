@@ -1,15 +1,17 @@
 import type { ExpenseRow, MemberRow, StopRow, TripRow } from "@/lib/queries/trips";
 
-export type DemoActionKey = "reorderedStop" | "changedMode" | "secondDeviceSeen";
+export type DemoActionKey = "reorderedStop" | "changedMode" | "secondDeviceSeen" | "watchedMovie";
 
 export interface DemoLocalProgress {
   reorderedStop?: boolean;
   changedMode?: boolean;
   secondDeviceSeen?: boolean;
+  watchedMovie?: boolean;
 }
 
 export interface DemoGuideStepStatus {
-  id: "add_expense" | "reorder_stop" | "change_mode" | "second_device" | "close_trip";
+  id:
+    "add_expense" | "reorder_stop" | "change_mode" | "second_device" | "close_trip" | "watch_movie";
   number: number;
   label: string;
   hint: string;
@@ -171,6 +173,14 @@ export function evaluateDemoGuideSteps({
       hint: "Run Close trip to generate final settlements",
       completed: closeTripDone,
       hrefSuffix: "",
+    },
+    {
+      id: "watch_movie",
+      number: 6,
+      label: "Watch Trip Movie",
+      hint: "Play animated route, avatars & WebM recap",
+      completed: Boolean(localProgress.watchedMovie),
+      hrefSuffix: "/movie",
     },
   ];
 }

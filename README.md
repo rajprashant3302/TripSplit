@@ -39,7 +39,8 @@ Use the **Reset demo** button in the top bar or Demo guide at any time to restor
 - [x] **Close Trip & Analysis Report:** Pre-close checklist (missing UPI, forced includes, unsettled planned costs), frozen trip lock, dynamically loaded Recharts breakdown (category donut, daily spend area, paid vs consumed bars), CSV export, and print/PDF stylesheet ([app/trip/[id]/report/page.tsx](file:///home/rajpr/tripsplit/app/trip/[id]/report/page.tsx))
 - [x] **Settlements, UPI QR & Trip Wrapped:** Greedy vs DP Optimal debt simplification toggle, `upi://pay` deep links + QR modal, realtime `"Mark as paid"` + confetti, animated SVG settlement graph, and swipeable **Trip Wrapped** story export + WhatsApp summary ([app/trip/[id]/settle/page.tsx](file:///home/rajpr/tripsplit/app/trip/[id]/settle/page.tsx), [app/trip/[id]/wrapped/page.tsx](file:///home/rajpr/tripsplit/app/trip/[id]/wrapped/page.tsx))
 - [x] **Feature-Flagged AI Helpers:** Server-side Gemini stop suggestions (`/api/suggest` with static Indian city fallbacks, 6s timeout, rate limit & LRU cache) and regex-first NLP expense pre-fill (`/api/parse-expense`) ([lib/ai/nlp-expense-parser.ts](file:///home/rajpr/tripsplit/lib/ai/nlp-expense-parser.ts))
-- [x] **One-Click Private Demo & PWA Offline Read:** `createDemoTrip()` server action + 5-step auto-checking Demo guide, web manifest (`#4F46E5`), service worker + last-opened trip local snapshot offline read, dark mode, screen-reader currency words, and OpenGraph image ([app/demo/page.tsx](file:///home/rajpr/tripsplit/app/demo/page.tsx), [app/manifest.ts](file:///home/rajpr/tripsplit/app/manifest.ts), [public/sw.js](file:///home/rajpr/tripsplit/public/sw.js))
+- [x] **Animated Trip Movie (`/trip/[id]/movie`):** Pure-SVG `1600x900` equirectangular map story compiler ([buildTimeline.ts](file:///home/rajpr/tripsplit/lib/movie/buildTimeline.ts)) and single-rAF player ([TripMovie.tsx](file:///home/rajpr/tripsplit/components/movie/TripMovie.tsx)) with easing camera pans, rotated vector vehicles (`getPointAtLength`), flight shadow arcs, offline `@dicebear/core` `adventurer` avatars, animated dining/hotel/ride/ticket/shopping/join/leave/circle-settlement scenes, `1x`/`2x` scrubber, optional soft music, and `MediaRecorder` WebM `"Save video"` export.
+- [x] **One-Click Private Demo & PWA Offline Read:** `createDemoTrip()` server action + 6-step auto-checking Demo guide, web manifest (`#4F46E5`), service worker + last-opened trip local snapshot offline read, dark mode, screen-reader currency words, and OpenGraph image ([app/demo/page.tsx](file:///home/rajpr/tripsplit/app/demo/page.tsx), [app/manifest.ts](file:///home/rajpr/tripsplit/app/manifest.ts), [public/sw.js](file:///home/rajpr/tripsplit/public/sw.js))
 
 ---
 
@@ -219,12 +220,13 @@ Run all checks locally:
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # next lint
-npm test            # vitest run (11 test files, 92 unit & property tests)
+npm test            # vitest run (13 test files, 100 unit & property tests)
 ```
 
 Test coverage spans:
 
 - `/lib/engine` (`55` tests including `fast-check` randomized property invariants for zero-sum conservation and optimal settlement preservation)
+- `/lib/movie/buildTimeline.test.ts` & `/lib/movie/projection.test.ts` (`8` tests covering scene order, Neha Day 4 join, leg modes, expense merge, 60–75s scaling, equirectangular `1600x900` projection & flight shadow arcs)
 - `/lib/ai/nlp-expense-parser.test.ts` (`7` tests for regex, rupee amounts, `except`, fuzzy Damerau-Levenshtein member matching)
 - `/lib/route/route.test.ts` (`11` tests for fractional insert/move/rebalance + haversine/flight arcs)
 - `/lib/queries/selectors.test.ts`, `/lib/queries/report.test.ts`, `/lib/expenses/amount.test.ts`, `/lib/money/words.test.ts`, `/lib/demo/guide.test.ts`, `/lib/supabase/auth.test.ts`, `/lib/supabase/concurrency.test.ts`, and `/components/ui-kit/money.test.tsx`.
@@ -233,7 +235,11 @@ Test coverage spans:
 
 ## Declared Third-Party Libraries & Documentation
 
-All packages are open-source libraries declared in [package.json](file:///home/rajpr/tripsplit/package.json): `next`, `react`, `@supabase/supabase-js`, `@supabase/ssr`, `@tanstack/react-query`, `tailwindcss`, `tailwindcss-animate`, `class-variance-authority`, `clsx`, `tailwind-merge`, Radix UI primitives, `vaul`, `framer-motion`, `@dnd-kit/core`, `@dnd-kit/sortable`, `leaflet` (OpenStreetMap tiles & Nominatim search), `recharts`, `qrcode.react`, `html-to-image`, `canvas-confetti`, `date-fns`, `lucide-react`, `sonner`, `zod`, `vitest`, `@testing-library/react`, `fast-check`. No pre-built app templates or commercial boilerplates were used.
+All packages are open-source libraries declared in [package.json](file:///home/rajpr/tripsplit/package.json): `next`, `react`, `@supabase/supabase-js`, `@supabase/ssr`, `@tanstack/react-query`, `tailwindcss`, `tailwindcss-animate`, `class-variance-authority`, `clsx`, `tailwind-merge`, Radix UI primitives, `vaul`, `framer-motion`, `@dicebear/core` + `@dicebear/collection`, `@dnd-kit/core`, `@dnd-kit/sortable`, `leaflet` (OpenStreetMap tiles & Nominatim search), `recharts`, `qrcode.react`, `html-to-image`, `canvas-confetti`, `date-fns`, `lucide-react`, `sonner`, `zod`, `vitest`, `@testing-library/react`, `fast-check`. No pre-built app templates or commercial boilerplates were used.
+
+Royalty-free media asset declaration:
+
+- [public/audio/trip-theme.wav](file:///home/rajpr/tripsplit/public/audio/trip-theme.wav): Original 4-second C-major pentatonic ambient synth chime loop generated procedurally via Node PCM synthesis (CC0 / royalty-free) for optional Trip Movie background audio.
 
 Further project documentation:
 
@@ -262,6 +268,10 @@ Further project documentation:
 | Quick-Add Composer & Eligibility | Balances, Settle UPI QR & Wrapped |
 | :------------------------------: | :-------------------------------: |
 |   `<ADD_SCREENSHOT_EXPENSES>`    | `<ADD_SCREENSHOT_SETTLE_WRAPPED>` |
+
+### Animated Trip Movie Preview (`/trip/[id]/movie`)
+
+![TripSplit Animated Trip Movie Preview](public/images/trip-movie-preview.svg)
 
 ---
 

@@ -5,40 +5,26 @@ import { createAvatar } from "@dicebear/core";
 import { adventurer } from "@dicebear/collection";
 import { motion } from "framer-motion";
 import {
-  BedDouble,
-  Car,
   Compass,
+  Download,
   Film,
-  MapPin,
   Pause,
   Play,
-  Receipt,
   RotateCcw,
-  ShoppingBag,
-  Sparkles,
-  Ticket,
-  UserMinus,
-  UserPlus,
-  Utensils,
+  Square,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { toast } from "sonner";
 
+import { MovieSceneStage } from "@/components/movie/MovieSceneStage";
 import { VehicleSvgIcon } from "@/components/movie/VehicleIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatPaiseToINR, ModeChip, Money } from "@/components/ui-kit";
 import {
   buildTimeline,
-  type ArriveScenePayload,
   type BuildTimelineInput,
-  type ExpenseSceneKind,
-  type ExpenseScenePayload,
-  type IntroScenePayload,
-  type MembershipScenePayload,
-  type OutroScenePayload,
   type Scene,
-  type SettleScenePayload,
   type TravelScenePayload,
 } from "@/lib/movie/buildTimeline";
 import {
@@ -58,6 +44,8 @@ import { cn } from "@/lib/utils";
 export interface TripMovieProps extends BuildTimelineInput {
   /** Optional prebuilt timeline scenes (otherwise built deterministically via buildTimeline). */
   scenes?: Scene[];
+  /** Total spent in integer minor units (passed from /lib/engine, never recomputed). */
+  totalSpentMinor?: number;
   /** Auto-start playback when mounted (defaults to false unless requested). */
   autoPlay?: boolean;
   className?: string;
@@ -111,32 +99,6 @@ function playSoftSceneChime(sceneType: Scene["type"]) {
   }
 }
 
-function getExpenseKindIcon(kind: ExpenseSceneKind) {
-  switch (kind) {
-    case "restaurant":
-      return <Utensils className="h-3.5 w-3.5 text-accent" />;
-    case "hotel":
-      return <BedDouble className="h-3.5 w-3.5 text-primary" />;
-    case "ride":
-      return <Car className="h-3.5 w-3.5 text-warning" />;
-    case "fun":
-      return <Ticket className="h-3.5 w-3.5 text-positive" />;
-    case "shop":
-      return <ShoppingBag className="h-3.5 w-3.5 text-pink-500" />;
-    default:
-      return <Receipt className="h-3.5 w-3.5 text-muted-foreground" />;
-  }
-}
-
-const EXPENSE_KIND_LABEL: Record<ExpenseSceneKind, string> = {
-  restaurant: "Dining",
-  hotel: "Stay",
-  ride: "Transit",
-  fun: "Activity",
-  shop: "Shopping",
-  generic: "Expense",
-};
-
 interface TimedScene {
   scene: Scene;
   index: number;
@@ -151,6 +113,7 @@ export function TripMovie({
   expenses,
   settlements,
   scenes: prebuiltScenes,
+  totalSpentMinor,
   autoPlay = false,
   className,
 }: TripMovieProps) {
@@ -220,8 +183,13 @@ export function TripMovie({
   const [speed, setSpeed] = React.useState<1 | 2>(1);
   const [muted, setMuted] = React.useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
+  const [recording, setRecording] = React.useState(false);
+  const [recordFallbackMsg, setRecordFallbackMsg] = React.useState<string | null>(null);
 
   const lastSceneIdRef = React.useRef<string | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const recorderRef = React.useRef<MediaRecorder | null>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
 
   React.useEffect(() => {
     const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -280,16 +248,44 @@ export function TripMovie({
     return Math.max(0, Math.min(1, (currentMs - activeEntry.startMs) / span));
   }, [activeEntry, currentMs]);
 
-  // Optional soft sound cue on scene transitions when unmuted
+  // Sync optional background audio track with Play/Pause and Mute
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = muted;
+    audio.volume = 0.25;
+    if (isPlaying && !muted) {
+      void audio.play().catch(() => {
+        // Autoplay policy ignores silently until user gesture
+      });
+    } else {
+      audio.pause();
+    }
+  }, [isPlaying, muted]);
+
+  // Optional soft sound cue + outro celebration on scene transition
   React.useEffect(() => {
     if (!activeScene) return;
     if (lastSceneIdRef.current !== activeScene.id) {
       if (lastSceneIdRef.current !== null && isPlaying && !muted) {
         playSoftSceneChime(activeScene.type);
       }
+      if (activeScene.type === "outro" && isPlaying && !prefersReducedMotion) {
+        void import("canvas-confetti").then(({ default: confetti }) => {
+          confetti({ particleCount: 55, spread: 60, origin: { y: 0.72 } });
+        });
+      }
       lastSceneIdRef.current = activeScene.id;
     }
-  }, [activeScene, isPlaying, muted]);
+  }, [activeScene, isPlaying, muted, prefersReducedMotion]);
+
+  // Clean up display capture stream if user stops movie or leaves page
+  React.useEffect(() => {
+    return () => {
+      recorderRef.current?.stop();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
 
   // Compute exact vehicle position & rotation angle along current travel leg using SVGPathElement.getPointAtLength
   const activeLegId =
@@ -423,6 +419,94 @@ export function TripMovie({
 
   const handleScrub = (nextMs: number) => {
     setCurrentMs(Math.max(0, Math.min(totalDurationMs, nextMs)));
+  };
+
+  const handleStopRecording = React.useCallback(() => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setRecording(false);
+  }, []);
+
+  const handleSaveVideo = async () => {
+    if (recording) {
+      handleStopRecording();
+      return;
+    }
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getDisplayMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      const msg =
+        "This browser does not support screen capture export (getDisplayMedia + MediaRecorder). Enjoy the interactive Trip Movie player above instead!";
+      setRecordFallbackMsg(msg);
+      toast.info("Video export unavailable on this browser");
+      return;
+    }
+
+    setRecordFallbackMsg(null);
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: false,
+      });
+      streamRef.current = stream;
+
+      const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) =>
+        MediaRecorder.isTypeSupported(m)
+      );
+
+      const chunks: BlobPart[] = [];
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mimeType ?? "video/webm" });
+        if (blob.size > 0) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const slug = trip.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "");
+          a.href = url;
+          a.download = `${slug || "tripsplit"}-movie.webm`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          toast.success("Downloaded Trip Movie (.webm)!");
+        }
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        setRecording(false);
+      };
+
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.onended = () => handleStopRecording();
+      }
+
+      setCurrentMs(0);
+      setIsPlaying(true);
+      setRecording(true);
+      recorder.start(500);
+      toast.success("Recording tab — press Stop recording when done!");
+    } catch {
+      const msg =
+        "Screen capture was cancelled or blocked by the browser. Use the built-in player above to watch anytime.";
+      setRecordFallbackMsg(msg);
+      setRecording(false);
+    }
   };
 
   if (timeline.length === 0) {
@@ -700,9 +784,19 @@ export function TripMovie({
             transition={{ duration: 0.2 }}
             className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 right-3 max-w-xl rounded-sheet border border-border p-3.5 shadow-soft backdrop-blur-md"
           >
-            <SceneOverlayBody scene={activeScene} memberNameById={memberNameById} />
+            <MovieSceneStage
+              scene={activeScene}
+              tripStartDate={trip.startDate}
+              tripEndDate={trip.endDate}
+              totalSpentMinor={totalSpentMinor}
+              avatarById={avatarDataByMemberId}
+              memberNameById={memberNameById}
+              prefersReducedMotion={prefersReducedMotion}
+            />
           </motion.div>
         ) : null}
+
+        <audio ref={audioRef} src="/audio/trip-theme.wav" loop preload="none" />
       </div>
 
       {/* Player Controls Bar (single rAF clock controls) */}
@@ -765,195 +859,44 @@ export function TripMovie({
 
             <Button
               type="button"
+              variant={recording ? "destructive" : "outline"}
+              size="sm"
+              onClick={() => void handleSaveVideo()}
+              aria-label={recording ? "Stop saving video" : "Save video as WebM"}
+            >
+              {recording ? (
+                <>
+                  <Square className="h-3.5 w-3.5" />
+                  <span>Stop recording</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  <span className="hidden sm:inline">Save video</span>
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
               variant="outline"
               size="icon"
               onClick={() => setMuted((m) => !m)}
-              aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+              aria-label={
+                muted ? "Unmute background music & chimes" : "Mute background music & chimes"
+              }
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </Button>
           </div>
         </div>
+
+        {recordFallbackMsg ? (
+          <p className="rounded-card border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+            {recordFallbackMsg}
+          </p>
+        ) : null}
       </div>
     </div>
   );
-}
-
-function SceneOverlayBody({
-  scene,
-  memberNameById,
-}: {
-  scene: Scene;
-  memberNameById: Map<string, string>;
-}) {
-  switch (scene.type) {
-    case "intro": {
-      const p = scene.payload as IntroScenePayload;
-      return (
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            Trip Story · {p.dayCount} Days
-          </div>
-          <h3 className="mt-0.5 text-base font-extrabold text-ink sm:text-lg">{p.title}</h3>
-          <p className="text-xs text-muted-foreground">
-            {p.origin} → {p.destination} · {p.stopNames.length} stops · {p.memberCount} travelers
-          </p>
-        </div>
-      );
-    }
-
-    case "travel": {
-      const p = scene.payload as TravelScenePayload;
-      return (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground">On the move</p>
-            <p className="text-sm font-extrabold text-ink sm:text-base">
-              {p.fromStopName} → {p.toStopName}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {p.distanceKm !== null ? (
-              <span className="font-mono text-xs text-muted-foreground">{p.distanceKm} km</span>
-            ) : null}
-            <ModeChip mode={p.mode} />
-          </div>
-        </div>
-      );
-    }
-
-    case "arrive": {
-      const p = scene.payload as ArriveScenePayload;
-      return (
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
-            <MapPin className="h-3.5 w-3.5" />
-            Arrived at Stop {p.stopIndex + 1}
-          </div>
-          <p className="text-base font-extrabold text-ink">{p.stopName}</p>
-          {p.notes ? <p className="line-clamp-1 text-xs text-muted-foreground">{p.notes}</p> : null}
-        </div>
-      );
-    }
-
-    case "expense": {
-      const p = scene.payload as ExpenseScenePayload;
-      return (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
-              {getExpenseKindIcon(p.sceneKind)}
-              {EXPENSE_KIND_LABEL[p.sceneKind]} in {p.stopName}
-            </span>
-            <span className="font-mono text-[11px] text-muted-foreground">Day {p.dayNumber}</span>
-          </div>
-          <ul className="space-y-0.5 text-xs font-medium text-ink">
-            {p.captions.slice(0, 3).map((cap) => (
-              <li key={cap} className="truncate">
-                • {cap}
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    }
-
-    case "join": {
-      const p = scene.payload as MembershipScenePayload;
-      return (
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-positive/15 text-positive">
-            <UserPlus className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-sm font-extrabold text-ink">
-              {p.memberName} joined the trip (Day {p.dayNumber})
-            </p>
-            {p.stopName ? (
-              <p className="text-xs text-muted-foreground">Joined around {p.stopName}</p>
-            ) : null}
-          </div>
-        </div>
-      );
-    }
-
-    case "leave": {
-      const p = scene.payload as MembershipScenePayload;
-      return (
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-warning/15 text-warning">
-            <UserMinus className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-sm font-extrabold text-ink">
-              {p.memberName} headed back (Day {p.dayNumber})
-            </p>
-            {p.stopName ? (
-              <p className="text-xs text-muted-foreground">Departed near {p.stopName}</p>
-            ) : null}
-          </div>
-        </div>
-      );
-    }
-
-    case "settle": {
-      const p = scene.payload as SettleScenePayload;
-      return (
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-positive">
-            Settlement Preview ({p.transferCount} {p.transferCount === 1 ? "transfer" : "transfers"}
-            )
-          </p>
-          {p.settlements.length === 0 ? (
-            <p className="text-sm font-bold text-ink">Everyone is balanced — ₹0 owed!</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {p.settlements.slice(0, 3).map((t, i) => (
-                <span
-                  key={`${t.from}-${t.to}-${i}`}
-                  className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink"
-                >
-                  <span>
-                    {memberNameById.get(t.from) ?? "Member"} →{" "}
-                    {memberNameById.get(t.to) ?? "Member"}
-                  </span>
-                  <Money paise={t.amountMinor} tone="positive" className="text-xs" />
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    case "outro": {
-      const p = scene.payload as OutroScenePayload;
-      return (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">The End</p>
-            <p className="text-sm font-extrabold text-ink">{p.tripName}</p>
-            <p className="text-xs text-muted-foreground">
-              {p.stopCount} stops · {p.expenseCount} expenses · {p.settlements.length}{" "}
-              {p.settlements.length === 1 ? "payment" : "payments"} to settle
-            </p>
-          </div>
-          {p.settlements.length > 0 ? (
-            <Badge variant="positive" className="font-mono text-xs">
-              {p.settlements
-                .slice(0, 2)
-                .map(
-                  (t) =>
-                    `${memberNameById.get(t.from) ?? "Member"} → ${memberNameById.get(t.to) ?? "Member"} ${formatPaiseToINR(t.amountMinor)}`
-                )
-                .join(" · ")}
-            </Badge>
-          ) : (
-            <Badge variant="positive">All settled</Badge>
-          )}
-        </div>
-      );
-    }
-  }
 }

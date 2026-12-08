@@ -4,7 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { format, formatDistanceToNow } from "date-fns";
-import { Activity, ArrowRight, Calendar, Clock, MapPin, Receipt, Scale, Users } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  Calendar,
+  Clock,
+  Film,
+  MapPin,
+  Receipt,
+  Scale,
+  Users,
+} from "lucide-react";
 
 import { CloseTripSheet } from "@/components/trips/close-trip-sheet";
 import { ShareTripCard } from "@/components/trips/share-trip-card";
@@ -165,6 +175,16 @@ export default function TripOverviewPage() {
                 <Scale className="h-4 w-4" />
                 View Balances
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="shrink-0 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            >
+              <Link href={`/trip/${trip.id}/movie`}>
+                <Film className="h-4 w-4" />
+                Watch Trip Movie
               </Link>
             </Button>
             <CloseTripSheet
