@@ -128,7 +128,8 @@ export default function HeroLeafletMap() {
     <div className="relative h-52 w-full overflow-hidden rounded-[14px] border border-border/70 bg-[#DCEEF8] dark:bg-[#0B1324] sm:h-60">
       <div
         ref={containerRef}
-        className="h-full w-full [&_.leaflet-tile-pane]:brightness-[0.98] dark:[&_.leaflet-tile-pane]:brightness-[0.72] dark:[&_.leaflet-tile-pane]:contrast-[1.08] dark:[&_.leaflet-tile-pane]:hue-rotate-180 dark:[&_.leaflet-tile-pane]:invert-[0.92]"
+        className="isolate z-0 h-full w-full [&_.leaflet-tile-pane]:brightness-[0.98] dark:[&_.leaflet-tile-pane]:brightness-[0.72] dark:[&_.leaflet-tile-pane]:contrast-[1.08] dark:[&_.leaflet-tile-pane]:hue-rotate-180 dark:[&_.leaflet-tile-pane]:invert-[0.92]"
+        style={{ position: "absolute", inset: 0 }}
         aria-hidden="true"
       />
 
@@ -136,7 +137,7 @@ export default function HeroLeafletMap() {
         <svg
           viewBox="0 0 1600 900"
           preserveAspectRatio="xMidYMid slice"
-          className="pointer-events-none absolute inset-0 z-[410] h-full w-full"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
           role="img"
           aria-label="India route preview map"
         >
@@ -163,7 +164,7 @@ export default function HeroLeafletMap() {
       ) : (
         <svg
           viewBox={`0 0 ${size.width} ${size.height}`}
-          className="pointer-events-none absolute inset-0 z-[410] h-full w-full select-none"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full select-none"
           role="img"
           aria-label="India route map showing Delhi to Udaipur"
         >

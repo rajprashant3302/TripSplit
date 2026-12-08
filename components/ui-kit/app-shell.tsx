@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BarChart3, MapPin, Plus, Receipt, Scale, Sparkles } from "lucide-react";
+import { BarChart3, MapPin, Plus, Receipt, Scale } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { TripSplitLogo } from "@/components/ui-kit/brand-logo";
 import { ThemeToggle } from "@/components/ui-kit/theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -90,9 +91,7 @@ export function AppShell({
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface-elevated p-4 md:flex">
         <div className="flex items-center justify-between px-2 py-1">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-card bg-primary text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <TripSplitLogo className="h-9 w-9" />
             <span className="text-lg font-extrabold tracking-tight text-ink">TripSplit</span>
           </Link>
         </div>
@@ -126,10 +125,10 @@ export function AppShell({
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-card bg-primary text-white md:hidden"
+              className="inline-flex shrink-0 items-center justify-center md:hidden"
               aria-label="TripSplit Home"
             >
-              <Sparkles className="h-4 w-4" />
+              <TripSplitLogo className="h-9 w-9" />
             </Link>
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold text-ink md:text-lg">{title}</h1>

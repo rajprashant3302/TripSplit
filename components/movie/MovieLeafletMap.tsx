@@ -238,8 +238,13 @@ export default function MovieLeafletMap({
 
     map.on("move zoom resize viewreset", sync);
     sync();
+    const rafId = requestAnimationFrame(() => {
+      map.invalidateSize({ animate: false });
+      sync();
+    });
 
     return () => {
+      cancelAnimationFrame(rafId);
       map.off("move zoom resize viewreset", sync);
       map.remove();
       mapRef.current = null;
@@ -586,17 +591,18 @@ export default function MovieLeafletMap({
     activeScene?.type === "arrive" ? activePayloadStopId : (travelPayload?.toStopId ?? null);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#ECE8E1] dark:bg-[#0B1324]">
-      {/* Real CartoDB Voyager Leaflet Basemap (zooms in/out smoothly on single rAF clock) */}
+    <div className="absolute inset-0 overflow-hidden bg-[#DCEEF8] dark:bg-[#091326]">
+      {/* Real OpenStreetMap India Leaflet Basemap (`absolute inset-0` ensures non-zero height inside aspect-video) */}
       <div
         ref={containerRef}
-        className="h-full w-full [&_.leaflet-tile-pane]:saturate-[0.95] dark:[&_.leaflet-tile-pane]:brightness-[0.68] dark:[&_.leaflet-tile-pane]:contrast-[1.12] dark:[&_.leaflet-tile-pane]:hue-rotate-180 dark:[&_.leaflet-tile-pane]:invert-[0.92]"
+        className="isolate z-0 h-full w-full [&_.leaflet-tile-pane]:saturate-[0.95] dark:[&_.leaflet-tile-pane]:brightness-[0.68] dark:[&_.leaflet-tile-pane]:contrast-[1.12] dark:[&_.leaflet-tile-pane]:hue-rotate-180 dark:[&_.leaflet-tile-pane]:invert-[0.92]"
+        style={{ position: "absolute", inset: 0 }}
         aria-hidden="true"
       />
 
       {/* Soft cinematic vignette */}
       <div
-        className="pointer-events-none absolute inset-0 z-[405] shadow-[inset_0_0_70px_rgba(15,23,42,0.16)] dark:shadow-[inset_0_0_85px_rgba(0,0,0,0.55)]"
+        className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_70px_rgba(15,23,42,0.14)] dark:shadow-[inset_0_0_85px_rgba(0,0,0,0.5)]"
         aria-hidden="true"
       />
 
@@ -605,7 +611,7 @@ export default function MovieLeafletMap({
         <svg
           viewBox="0 0 1600 900"
           preserveAspectRatio="xMidYMid meet"
-          className="pointer-events-none absolute inset-0 z-[410] h-full w-full"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
           aria-label="Offline India route map"
         >
           <rect width="1600" height="900" className="fill-[#DCEEF8] dark:fill-[#091326]" />
@@ -672,7 +678,7 @@ export default function MovieLeafletMap({
         /* Live Leaflet-synchronized SVG Overlay: ONLY active & visited geometry */
         <svg
           viewBox={`0 0 ${size.width} ${size.height}`}
-          className="pointer-events-none absolute inset-0 z-[410] h-full w-full select-none"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full select-none"
           role="img"
           aria-label="Animated route on India Leaflet map"
         >

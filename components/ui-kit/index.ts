@@ -7,6 +7,7 @@ export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { ErrorState, type ErrorStateProps } from "./error-state";
 export { SkeletonCard, type SkeletonCardProps } from "./skeleton-card";
 export { AppShell, type AppShellProps, type NavItem } from "./app-shell";
+export { TripSplitLogo, type TripSplitLogoProps } from "./brand-logo";
 export { ThemeToggle, type ThemeToggleProps } from "./theme-toggle";
 export { ModeChip, type ModeChipProps, type TravelMode } from "./mode-chip";
 export { CategoryChip, type CategoryChipProps, type ExpenseCategory } from "./category-chip";

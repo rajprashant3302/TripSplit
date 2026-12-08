@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Compass, KeyRound, Menu, Plus } from "lucide-react";
+import { KeyRound, Menu, Plus } from "lucide-react";
 
 import { AuthStatusButton } from "@/components/auth/auth-status-button";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ThemeToggle } from "@/components/ui-kit";
+import { ThemeToggle, TripSplitLogo } from "@/components/ui-kit";
 import { LANDING_CONTENT } from "@/content/landing";
 
 export interface LandingNavbarProps {
@@ -25,9 +25,7 @@ export function LandingNavbar({ onOpenJoinDialog }: LandingNavbarProps) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         {/* Brand Mark */}
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] bg-gradient-to-br from-primary to-violet-600 text-white shadow-soft">
-            <Compass className="h-5 w-5" strokeWidth={1.75} />
-          </span>
+          <TripSplitLogo className="h-9 w-9" />
           <span className="text-lg font-extrabold tracking-tight text-ink">
             {LANDING_CONTENT.brand.name}
           </span>
@@ -78,9 +76,7 @@ export function LandingNavbar({ onOpenJoinDialog }: LandingNavbarProps) {
                 <div className="space-y-6 pt-2">
                   <SheetHeader>
                     <SheetTitle className="flex items-center gap-2.5">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-primary text-white">
-                        <Compass className="h-4 w-4" strokeWidth={1.75} />
-                      </span>
+                      <TripSplitLogo className="h-8 w-8" />
                       {LANDING_CONTENT.brand.name}
                     </SheetTitle>
                   </SheetHeader>

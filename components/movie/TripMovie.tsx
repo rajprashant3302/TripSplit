@@ -449,7 +449,7 @@ export function TripMovie({
               animate={{ opacity: 1 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
               transition={{ duration: 0.24, ease: "easeInOut" }}
-              className="pointer-events-none absolute inset-0 z-[450]"
+              className="pointer-events-none absolute inset-0 z-40"
             >
               <FullScreenScenarioStage
                 scene={activeScene}
@@ -471,7 +471,7 @@ export function TripMovie({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 z-[440] max-w-md rounded-sheet border border-border px-3.5 py-2.5 shadow-soft backdrop-blur-md"
+              className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 z-30 max-w-md rounded-sheet border border-border px-3.5 py-2.5 shadow-soft backdrop-blur-md"
             >
               <MapCaptionOverlay
                 scene={activeScene}
@@ -485,7 +485,7 @@ export function TripMovie({
 
         {/* Active crew avatars only when arriving at a stop (kept clear of pins) */}
         {!isFullScenario && activeActors.length > 0 && activeScene?.type === "arrive" ? (
-          <div className="pointer-events-none absolute bottom-3 right-3 z-[440] hidden -space-x-2 sm:flex">
+          <div className="pointer-events-none absolute bottom-3 right-3 z-30 hidden -space-x-2 sm:flex">
             {activeActors.slice(0, 4).map((actor, idx) => (
               <motion.div
                 key={`${activeScene?.id}-${actor.id}`}
@@ -508,7 +508,7 @@ export function TripMovie({
         ) : null}
 
         {/* Minimal Top HUD: Hide duplicate left pill during full-screen scenarios so zero clash */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-[460] flex items-center justify-between gap-2">
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-50 flex items-center justify-between gap-2">
           {!isFullScenario ? (
             <Badge variant="secondary" className="gap-1.5 bg-surface-elevated/90 backdrop-blur-sm">
               <Compass className="h-3.5 w-3.5 text-primary" />
