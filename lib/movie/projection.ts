@@ -29,6 +29,69 @@ export interface ViewBoxRect {
   h: number;
 }
 
+/**
+ * Simplified geographic [lat, lng] boundary vertices for India (clockwise from Kashmir)
+ * and Sri Lanka so stops relocate onto an authentic, recognizable India map.
+ */
+export const INDIA_OUTLINE_COORDS: ReadonlyArray<readonly [number, number]> = [
+  [35.5, 74.5],
+  [37.0, 74.8],
+  [36.2, 77.5],
+  [34.5, 79.2],
+  [32.8, 78.8],
+  [31.2, 78.9],
+  [29.9, 80.5],
+  [28.7, 80.2],
+  [27.9, 82.0],
+  [27.4, 85.0],
+  [26.7, 88.1],
+  [27.9, 88.6],
+  [27.0, 88.9],
+  [26.9, 92.0],
+  [28.2, 94.8],
+  [29.2, 96.2],
+  [27.8, 97.3],
+  [25.8, 95.3],
+  [23.8, 93.4],
+  [22.2, 92.9],
+  [24.1, 92.2],
+  [25.1, 91.5],
+  [25.1, 89.9],
+  [22.1, 89.0],
+  [21.6, 87.2],
+  [19.8, 86.0],
+  [17.7, 83.3],
+  [15.8, 80.8],
+  [13.1, 80.3],
+  [10.3, 79.8],
+  [9.2, 79.3],
+  [8.1, 77.5],
+  [8.5, 76.9],
+  [10.0, 76.2],
+  [12.9, 74.8],
+  [15.4, 73.8],
+  [19.0, 72.8],
+  [20.9, 72.7],
+  [21.6, 71.9],
+  [20.8, 70.4],
+  [22.3, 69.0],
+  [23.3, 68.5],
+  [24.3, 71.0],
+  [26.8, 69.6],
+  [28.5, 70.6],
+  [30.1, 73.8],
+  [32.4, 74.7],
+  [34.1, 73.9],
+];
+
+export const SRI_LANKA_OUTLINE_COORDS: ReadonlyArray<readonly [number, number]> = [
+  [9.6, 80.2],
+  [8.6, 81.2],
+  [6.1, 81.2],
+  [6.0, 80.2],
+  [7.9, 79.8],
+];
+
 function hasCoords(s: MovieStopInput): s is MovieStopInput & { lat: number; lng: number } {
   return (
     typeof s.lat === "number" &&
@@ -38,82 +101,108 @@ function hasCoords(s: MovieStopInput): s is MovieStopInput & { lat: number; lng:
   );
 }
 
-/**
- * Projects ordered stops into a 1600x900 SVG space using equirectangular projection
- * centered on the stops' average latitude with generous padding. Falls back to a
- * balanced left-to-right arc if stops lack geographic coordinates.
- */
-export function projectStopsToViewBox(stops: readonly MovieStopInput[]): ProjectedStop[] {
-  if (stops.length === 0) return [];
+export interface MapProjectionResult {
+  projectedStops: ProjectedStop[];
+  indiaPathD: string;
+  sriLankaPathD: string;
+  projectLatLng: (lat: number, lng: number) => { x: number; y: number };
+}
 
+/**
+ * Projects stops AND India's geographic coastline into the shared 1600x900 equirectangular
+ * coordinate space so city markers and travel vehicles relocate across India accurately.
+ */
+export function buildIndiaMapProjection(stops: readonly MovieStopInput[]): MapProjectionResult {
   const withCoords = stops.filter(hasCoords);
-  const padX = 240;
-  const padY = 170;
+
+  // Default India viewport bounds; expand only if a trip has stops outside India
+  let minLat = 5.5;
+  let maxLat = 37.8;
+  let minLng = 67.2;
+  let maxLng = 98.2;
+
+  for (const s of withCoords) {
+    if (s.lat < minLat) minLat = s.lat - 2;
+    if (s.lat > maxLat) maxLat = s.lat + 2;
+    if (s.lng < minLng) minLng = s.lng - 2;
+    if (s.lng > maxLng) maxLng = s.lng + 2;
+  }
+
+  const avgLat = (minLat + maxLat) / 2;
+  const cosLat = Math.max(0.25, Math.cos((avgLat * Math.PI) / 180));
+
+  const minPx = minLng * cosLat;
+  const maxPx = maxLng * cosLat;
+  const minPy = -maxLat;
+  const maxPy = -minLat;
+
+  const padX = 180;
+  const padY = 48;
   const usableW = MOVIE_VIEWBOX_WIDTH - padX * 2;
   const usableH = MOVIE_VIEWBOX_HEIGHT - padY * 2;
 
-  if (withCoords.length === 0) {
-    return stops.map((stop, idx) => {
-      const t = stops.length === 1 ? 0.5 : idx / (stops.length - 1);
-      const x = padX + t * usableW;
-      const y = MOVIE_VIEWBOX_HEIGHT / 2 + Math.sin(t * Math.PI * 1.5) * 140;
-      return { stop, x, y, index: idx };
-    });
-  }
-
-  const avgLat = withCoords.reduce((sum, s) => sum + s.lat, 0) / withCoords.length;
-  const cosLat = Math.max(0.2, Math.cos((avgLat * Math.PI) / 180));
-
-  const rawPoints = withCoords.map((s) => ({
-    x: s.lng * cosLat,
-    y: -s.lat,
-  }));
-
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  for (const p of rawPoints) {
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x);
-    minY = Math.min(minY, p.y);
-    maxY = Math.max(maxY, p.y);
-  }
-
-  const spanX = Math.max(0.01, maxX - minX);
-  const spanY = Math.max(0.01, maxY - minY);
+  const spanX = Math.max(0.1, maxPx - minPx);
+  const spanY = Math.max(0.1, maxPy - minPy);
   const scale = Math.min(usableW / spanX, usableH / spanY);
 
   const offsetX = padX + (usableW - spanX * scale) / 2;
   const offsetY = padY + (usableH - spanY * scale) / 2;
 
-  const projectCoord = (lat: number, lng: number): { x: number; y: number } => {
+  const projectLatLng = (lat: number, lng: number): { x: number; y: number } => {
     const px = lng * cosLat;
     const py = -lat;
     return {
-      x: offsetX + (px - minX) * scale,
-      y: offsetY + (py - minY) * scale,
+      x: offsetX + (px - minPx) * scale,
+      y: offsetY + (py - minPy) * scale,
     };
   };
 
-  return stops.map((stop, idx) => {
-    if (hasCoords(stop)) {
-      const pt = projectCoord(stop.lat, stop.lng);
-      return { stop, x: pt.x, y: pt.y, index: idx };
-    }
-    const t = stops.length === 1 ? 0.5 : idx / (stops.length - 1);
-    return {
-      stop,
-      x: padX + t * usableW,
-      y: MOVIE_VIEWBOX_HEIGHT / 2,
-      index: idx,
-    };
-  });
+  const toClosedPathD = (ring: ReadonlyArray<readonly [number, number]>): string => {
+    const pts = ring.map(([lat, lng]) => projectLatLng(lat, lng));
+    if (pts.length === 0) return "";
+    const cmds = pts.map(
+      (p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+    );
+    return `${cmds.join(" ")} Z`;
+  };
+
+  const indiaPathD = toClosedPathD(INDIA_OUTLINE_COORDS);
+  const sriLankaPathD = toClosedPathD(SRI_LANKA_OUTLINE_COORDS);
+
+  const projectedStops: ProjectedStop[] =
+    withCoords.length === 0
+      ? stops.map((stop, idx) => {
+          // Place stops neatly inside central India when stops lack coordinates
+          const t = stops.length <= 1 ? 0.5 : idx / (stops.length - 1);
+          const lat = 26.5 - t * 6.0;
+          const lng = 74.5 + t * 5.0;
+          const pt = projectLatLng(lat, lng);
+          return { stop, x: pt.x, y: pt.y, index: idx };
+        })
+      : stops.map((stop, idx) => {
+          if (hasCoords(stop)) {
+            const pt = projectLatLng(stop.lat, stop.lng);
+            return { stop, x: pt.x, y: pt.y, index: idx };
+          }
+          const t = stops.length <= 1 ? 0.5 : idx / (stops.length - 1);
+          const pt = projectLatLng(24.0, 74.0 + t * 8.0);
+          return { stop, x: pt.x, y: pt.y, index: idx };
+        });
+
+  return {
+    projectedStops,
+    indiaPathD,
+    sriLankaPathD,
+    projectLatLng,
+  };
+}
+
+export function projectStopsToViewBox(stops: readonly MovieStopInput[]): ProjectedStop[] {
+  return buildIndiaMapProjection(stops).projectedStops;
 }
 
 /**
- * Builds SVG path strings for each consecutive leg.
+ * Builds SVG path strings for each consecutive leg on the projected India map.
  * Flights get a pronounced elevated quadratic Bezier arc + a straight ground shadow path.
  */
 export function buildProjectedLegs(projectedStops: readonly ProjectedStop[]): ProjectedLeg[] {
@@ -133,15 +222,13 @@ export function buildProjectedLegs(projectedStops: readonly ProjectedStop[]): Pr
     let shadowPathD: string | null = null;
 
     if (mode === "flight") {
-      // Lift flight arc skyward (negative SVG y) proportional to distance
-      const lift = Math.max(95, Math.min(260, dist * 0.34));
+      const lift = Math.max(45, Math.min(160, dist * 0.42));
       const mx = (from.x + to.x) / 2;
       const my = (from.y + to.y) / 2 - lift;
       pathD = `M ${from.x.toFixed(1)} ${from.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
       shadowPathD = `M ${from.x.toFixed(1)} ${from.y.toFixed(1)} L ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
-    } else if (dist > 10) {
-      // Slight gentle curve on road/rail legs so adjacent round-trip legs don't overlap identically
-      const bend = Math.min(48, dist * 0.12);
+    } else if (dist > 6) {
+      const bend = Math.min(26, dist * 0.14);
       const nx = -dy / dist;
       const ny = dx / dist;
       const cx = (from.x + to.x) / 2 + nx * bend;
@@ -166,7 +253,7 @@ export function buildProjectedLegs(projectedStops: readonly ProjectedStop[]): Pr
 }
 
 export function clampViewBoxRect(rect: ViewBoxRect): ViewBoxRect {
-  const w = Math.max(380, Math.min(MOVIE_VIEWBOX_WIDTH, rect.w));
+  const w = Math.max(260, Math.min(MOVIE_VIEWBOX_WIDTH, rect.w));
   const h = w * (MOVIE_VIEWBOX_HEIGHT / MOVIE_VIEWBOX_WIDTH);
   const x = Math.max(0, Math.min(MOVIE_VIEWBOX_WIDTH - w, rect.x));
   const y = Math.max(0, Math.min(MOVIE_VIEWBOX_HEIGHT - h, rect.y));
@@ -174,7 +261,7 @@ export function clampViewBoxRect(rect: ViewBoxRect): ViewBoxRect {
 }
 
 export function centeredViewBox(cx: number, cy: number, width: number): ViewBoxRect {
-  const w = Math.max(420, Math.min(MOVIE_VIEWBOX_WIDTH, width));
+  const w = Math.max(280, Math.min(MOVIE_VIEWBOX_WIDTH, width));
   const h = w * (MOVIE_VIEWBOX_HEIGHT / MOVIE_VIEWBOX_WIDTH);
   return clampViewBoxRect({
     x: cx - w / 2,
@@ -200,8 +287,10 @@ export function interpolateViewBox(a: ViewBoxRect, b: ViewBoxRect, rawT: number)
 }
 
 /**
- * Computes the target SVG viewBox rectangle for a scene based on projected stops,
- * active camera center/zoom, and optional live vehicle focus point during travel.
+ * Computes the target SVG viewBox rectangle for a scene:
+ * - Intro / Settle / Outro: Full India wide shot (1600x900)
+ * - Arrive / Expense / Join / Leave: Zoomed tightly in pointing at the city on India's map
+ * - Travel: Follows moving vehicle smoothly at regional zoom
  */
 export function resolveSceneCameraRect(
   scene: Scene,
@@ -214,10 +303,12 @@ export function resolveSceneCameraRect(
   }
 
   if (scene.type === "travel" && vehiclePoint) {
-    return centeredViewBox(vehiclePoint.x, vehiclePoint.y, 760);
+    const payload = scene.payload as { mode?: DbTravelMode };
+    // Zoom slightly wider for long-distance flights, tighter for road/train legs
+    const travelZoomWidth = payload.mode === "flight" ? 560 : 420;
+    return centeredViewBox(vehiclePoint.x, vehiclePoint.y, travelZoomWidth);
   }
 
-  // Match stop coordinates if payload references a stop
   const payload = scene.payload as {
     stopId?: string | null;
     fromStopId?: string;
@@ -230,8 +321,7 @@ export function resolveSceneCameraRect(
     (payload.stopName ? projectedStops.find((s) => s.stop.name === payload.stopName) : undefined);
 
   if (matched) {
-    const targetWidth = scene.type === "expense" ? 640 : 720;
-    return centeredViewBox(matched.x, matched.y, targetWidth);
+    return centeredViewBox(matched.x, matched.y, 340);
   }
 
   return cameraToViewBoxFallback(scene.camera);
@@ -241,5 +331,5 @@ function cameraToViewBoxFallback(camera: SceneCamera): ViewBoxRect {
   if (camera.zoom <= 7) {
     return { x: 0, y: 0, w: MOVIE_VIEWBOX_WIDTH, h: MOVIE_VIEWBOX_HEIGHT };
   }
-  return centeredViewBox(MOVIE_VIEWBOX_WIDTH / 2, MOVIE_VIEWBOX_HEIGHT / 2, 860);
+  return centeredViewBox(MOVIE_VIEWBOX_WIDTH / 2, MOVIE_VIEWBOX_HEIGHT / 2, 540);
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildIndiaMapProjection,
   buildProjectedLegs,
+  centeredViewBox,
   MOVIE_VIEWBOX_HEIGHT,
   MOVIE_VIEWBOX_WIDTH,
   projectStopsToViewBox,
@@ -14,29 +16,39 @@ const STOPS: MovieStopInput[] = [
   { id: "s4", name: "Delhi Return", lat: 28.5562, lng: 77.1, mode_to_next: "car" },
 ];
 
-describe("projectStopsToViewBox", () => {
-  it("projects stop coordinates with padding inside 1600x900 viewBox", () => {
-    const projected = projectStopsToViewBox(STOPS);
-    expect(projected).toHaveLength(4);
+describe("buildIndiaMapProjection", () => {
+  it("projects stop coordinates and India coastline cleanly into 1600x900 viewBox", () => {
+    const mapProj = buildIndiaMapProjection(STOPS);
+    expect(mapProj.indiaPathD).toMatch(/^M .* Z$/);
+    expect(mapProj.sriLankaPathD).toMatch(/^M .* Z$/);
+    expect(mapProj.projectedStops).toHaveLength(4);
 
-    for (const p of projected) {
-      expect(p.x).toBeGreaterThanOrEqual(200);
-      expect(p.x).toBeLessThanOrEqual(MOVIE_VIEWBOX_WIDTH - 200);
-      expect(p.y).toBeGreaterThanOrEqual(150);
-      expect(p.y).toBeLessThanOrEqual(MOVIE_VIEWBOX_HEIGHT - 150);
+    for (const p of mapProj.projectedStops) {
+      expect(p.x).toBeGreaterThan(150);
+      expect(p.x).toBeLessThan(MOVIE_VIEWBOX_WIDTH - 150);
+      expect(p.y).toBeGreaterThan(40);
+      expect(p.y).toBeLessThan(MOVIE_VIEWBOX_HEIGHT - 40);
     }
 
-    // North-south orientation preserves Delhi above Udaipur in SVG y
-    expect(projected[0]!.y).toBeLessThan(projected[2]!.y);
+    // North-south orientation places Delhi above Udaipur on India's map
+    expect(mapProj.projectedStops[0]!.y).toBeLessThan(mapProj.projectedStops[2]!.y);
   });
 
-  it("produces fallback coordinates cleanly when stops omit lat/lng", () => {
+  it("produces fallback coordinates cleanly inside India when stops omit lat/lng", () => {
     const projected = projectStopsToViewBox([
       { id: "a", name: "Stop A", mode_to_next: "car" },
       { id: "b", name: "Stop B", mode_to_next: "bus" },
     ]);
     expect(projected).toHaveLength(2);
     expect(projected[0]!.x).toBeLessThan(projected[1]!.x);
+  });
+
+  it("supports zoomed camera windows clamped inside 1600x900", () => {
+    const zoomed = centeredViewBox(500, 300, 340);
+    expect(zoomed.w).toBe(340);
+    expect(zoomed.h).toBeCloseTo(191.25);
+    expect(zoomed.x).toBeGreaterThanOrEqual(0);
+    expect(zoomed.y).toBeGreaterThanOrEqual(0);
   });
 });
 

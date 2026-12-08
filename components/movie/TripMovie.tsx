@@ -17,7 +17,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { MovieSceneStage } from "@/components/movie/MovieSceneStage";
+import {
+  FullScreenScenarioStage,
+  isFullScreenScenarioScene,
+  MapCaptionOverlay,
+} from "@/components/movie/MovieSceneStage";
 import { VehicleSvgIcon } from "@/components/movie/VehicleIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,11 +32,11 @@ import {
   type TravelScenePayload,
 } from "@/lib/movie/buildTimeline";
 import {
+  buildIndiaMapProjection,
   buildProjectedLegs,
   interpolateViewBox,
   MOVIE_VIEWBOX_HEIGHT,
   MOVIE_VIEWBOX_WIDTH,
-  projectStopsToViewBox,
   resolveSceneCameraRect,
   type ProjectedLeg,
   type ProjectedStop,
@@ -142,8 +146,11 @@ export function TripMovie({
     return { timedScenes: rows, totalDurationMs: Math.max(1, cursor) };
   }, [timeline]);
 
-  // Pre-compute equirectangular 1600x900 projected stops + legs
-  const projectedStops = React.useMemo(() => projectStopsToViewBox(stops), [stops]);
+  // Pre-compute equirectangular 1600x900 India map projection + stops + legs
+  const { projectedStops, indiaPathD, sriLankaPathD } = React.useMemo(
+    () => buildIndiaMapProjection(stops),
+    [stops]
+  );
   const projectedByStopId = React.useMemo(() => {
     const map = new Map<string, ProjectedStop>();
     for (const ps of projectedStops) map.set(ps.stop.id, ps);
@@ -536,34 +543,42 @@ export function TripMovie({
       )}
     >
       {/* 16:9 Pure SVG Stage */}
-      <div className="relative aspect-video w-full overflow-hidden bg-[#F7F1E1] dark:bg-[#0F172A]">
+      <div className="relative aspect-video w-full overflow-hidden bg-[#DCEEF8] dark:bg-[#091326]">
         <svg
           viewBox={viewBoxAttr}
-          preserveAspectRatio="xMidYMid slice"
+          preserveAspectRatio="xMidYMid meet"
           className="h-full w-full select-none"
           role="img"
-          aria-label={`Animated map story for ${trip.name}`}
+          aria-label={`Animated India map story for ${trip.name}`}
         >
           <defs>
-            <linearGradient id="trip-land-bg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#FAF5E8" />
-              <stop offset="55%" stopColor="#F3EAD4" />
-              <stop offset="100%" stopColor="#E9DEC3" />
+            <linearGradient id="trip-sea-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#E1F0FA" />
+              <stop offset="100%" stopColor="#CBE4F6" />
             </linearGradient>
-            <linearGradient id="trip-land-dark" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#0F172A" />
-              <stop offset="55%" stopColor="#141E36" />
-              <stop offset="100%" stopColor="#1A2542" />
+            <linearGradient id="trip-sea-dark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#081122" />
+              <stop offset="100%" stopColor="#0E1D37" />
+            </linearGradient>
+            <linearGradient id="india-land-bg" x1="0.2" y1="0" x2="0.8" y2="1">
+              <stop offset="0%" stopColor="#FAF4E4" />
+              <stop offset="55%" stopColor="#F4E8CA" />
+              <stop offset="100%" stopColor="#EADBB8" />
+            </linearGradient>
+            <linearGradient id="india-land-dark" x1="0.2" y1="0" x2="0.8" y2="1">
+              <stop offset="0%" stopColor="#1B2844" />
+              <stop offset="55%" stopColor="#15213A" />
+              <stop offset="100%" stopColor="#101A2F" />
             </linearGradient>
           </defs>
 
-          {/* Soft land background (light + dark overlay) */}
+          {/* Sea / Ocean backdrop */}
           <rect
             x="0"
             y="0"
             width={MOVIE_VIEWBOX_WIDTH}
             height={MOVIE_VIEWBOX_HEIGHT}
-            fill="url(#trip-land-bg)"
+            fill="url(#trip-sea-bg)"
             className="dark:hidden"
           />
           <rect
@@ -571,41 +586,83 @@ export function TripMovie({
             y="0"
             width={MOVIE_VIEWBOX_WIDTH}
             height={MOVIE_VIEWBOX_HEIGHT}
-            fill="url(#trip-land-dark)"
+            fill="url(#trip-sea-dark)"
             className="hidden dark:block"
           />
 
-          {/* Soft stylised topographic landmass contours */}
-          <g opacity="0.35">
-            <ellipse
-              cx="360"
-              cy="280"
-              rx="320"
-              ry="190"
-              className="fill-[#E5D8BA] dark:fill-[#1F2C4D]"
-            />
-            <ellipse
-              cx="1180"
-              cy="610"
-              rx="410"
-              ry="230"
-              className="fill-[#E7DBC0] dark:fill-[#1D2948]"
-            />
-            <path
-              d="M -40 720 Q 380 580 780 680 T 1640 620 L 1640 920 L -40 920 Z"
-              className="fill-[#DFD1B0] dark:fill-[#16203A]"
-            />
-          </g>
-
-          {/* Subtle equirectangular graticule grid */}
-          <g className="stroke-[#C9BA97]/40 dark:stroke-slate-700/40" strokeWidth="1">
-            {[180, 360, 540, 720].map((y) => (
+          {/* Subtle lat/lng graticule grid across sea + India */}
+          <g className="stroke-[#9EC3DD]/45 dark:stroke-slate-700/35" strokeWidth="1">
+            {[150, 300, 450, 600, 750].map((y) => (
               <line key={`h-${y}`} x1="0" y1={y} x2={MOVIE_VIEWBOX_WIDTH} y2={y} />
             ))}
-            {[320, 640, 960, 1280].map((x) => (
+            {[260, 520, 780, 1040, 1300].map((x) => (
               <line key={`v-${x}`} x1={x} y1="0" x2={x} y2={MOVIE_VIEWBOX_HEIGHT} />
             ))}
           </g>
+
+          {/* Recognizable India & Sri Lanka landmass silhouette */}
+          {indiaPathD ? (
+            <g>
+              <path
+                d={indiaPathD}
+                fill="url(#india-land-bg)"
+                stroke="#B8A47C"
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+                className="dark:hidden"
+              />
+              <path
+                d={indiaPathD}
+                fill="url(#india-land-dark)"
+                stroke="#475B82"
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+                className="hidden dark:block"
+              />
+            </g>
+          ) : null}
+          {sriLankaPathD ? (
+            <g opacity="0.88">
+              <path
+                d={sriLankaPathD}
+                fill="url(#india-land-bg)"
+                stroke="#B8A47C"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+                className="dark:hidden"
+              />
+              <path
+                d={sriLankaPathD}
+                fill="url(#india-land-dark)"
+                stroke="#475B82"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+                className="hidden dark:block"
+              />
+            </g>
+          ) : null}
+
+          {/* Subtle regional compass label when zoomed across India */}
+          <text
+            x="160"
+            y="840"
+            fontSize="16"
+            fontWeight="700"
+            letterSpacing="3"
+            className="fill-[#6F95B5]/70 dark:fill-slate-500/70"
+          >
+            ARABIAN SEA
+          </text>
+          <text
+            x="1190"
+            y="810"
+            fontSize="16"
+            fontWeight="700"
+            letterSpacing="3"
+            className="fill-[#6F95B5]/70 dark:fill-slate-500/70"
+          >
+            BAY OF BENGAL
+          </text>
 
           {/* Route legs coloured by travel mode */}
           {projectedLegs.map((leg: ProjectedLeg, idx) => {
@@ -659,14 +716,31 @@ export function TripMovie({
 
             return (
               <g key={ps.stop.id} transform={`translate(${ps.x}, ${ps.y})`}>
-                {isHighlighted ? <circle r="24" fill="#4F46E5" opacity="0.18" /> : null}
+                {isHighlighted ? (
+                  <>
+                    <circle r="28" fill="#4F46E5" opacity="0.2" />
+                    <circle r="17" fill="none" stroke="#4F46E5" strokeWidth="2.5" opacity="0.55" />
+                  </>
+                ) : null}
                 <circle
-                  r={isHighlighted ? 12 : 9}
-                  fill="#4F46E5"
+                  r={isHighlighted ? 10 : 7}
+                  fill={isHighlighted ? "#E11D48" : "#4F46E5"}
                   stroke="#FFFFFF"
-                  strokeWidth="3.5"
+                  strokeWidth="3"
                 />
-                <g transform={`translate(${-labelWidth / 2}, -46)`}>
+                {isHighlighted ? (
+                  /* Animated locator pin pointing directly to the highlighted city */
+                  <g transform="translate(0, -14)">
+                    <path
+                      d="M 0 10 L -9 -9 A 10 10 0 1 1 9 -9 Z"
+                      fill="#E11D48"
+                      stroke="#FFFFFF"
+                      strokeWidth="2.2"
+                    />
+                    <circle cx="0" cy="-11" r="3.5" fill="#FFFFFF" />
+                  </g>
+                ) : null}
+                <g transform={`translate(${-labelWidth / 2}, ${isHighlighted ? -62 : -44})`}>
                   <rect
                     width={labelWidth}
                     height="28"
@@ -734,8 +808,77 @@ export function TripMovie({
           ) : null}
         </svg>
 
-        {/* Top HUD: Scene Counter & Map Compass Badge */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+        {/* Full-screen Scenario Stage (food restaurant, hotel, ride, fun, shop, join, leave, settle) */}
+        {activeScene && isFullScreenScenarioScene(activeScene.type) ? (
+          <motion.div
+            key={`stage-${activeScene.id}`}
+            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-0 z-10"
+          >
+            <FullScreenScenarioStage
+              scene={activeScene}
+              tripStartDate={trip.startDate}
+              tripEndDate={trip.endDate}
+              totalSpentMinor={totalSpentMinor}
+              avatarById={avatarDataByMemberId}
+              memberNameById={memberNameById}
+              prefersReducedMotion={prefersReducedMotion}
+            />
+          </motion.div>
+        ) : (
+          <>
+            {/* Active DiceBear Actors Strip (Bouncing Entrance on Scene Change) */}
+            {activeActors.length > 0 && activeScene?.type !== "travel" ? (
+              <div className="pointer-events-none absolute right-3 top-12 z-10 flex -space-x-2">
+                {activeActors.map((actor, idx) => (
+                  <motion.div
+                    key={`${activeScene?.id}-${actor.id}`}
+                    initial={prefersReducedMotion ? false : { scale: 0.5, y: 12, opacity: 0 }}
+                    animate={
+                      prefersReducedMotion
+                        ? { opacity: 1 }
+                        : { scale: 1, y: [10, -7, 0], opacity: 1 }
+                    }
+                    transition={{ duration: 0.42, delay: idx * 0.05, ease: "easeOut" }}
+                    className="relative h-10 w-10 overflow-hidden rounded-pill bg-surface-elevated shadow-soft"
+                    style={{ border: `2.5px solid ${actor.info.color}` }}
+                    title={actor.info.name}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={actor.info.uri}
+                      alt={actor.info.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            ) : null}
+
+            {/* Map Scene Caption Overlay (Intro, Travel, Arrive) */}
+            {activeScene ? (
+              <motion.div
+                key={activeScene.id}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 right-3 z-10 max-w-xl rounded-sheet border border-border p-3.5 shadow-soft backdrop-blur-md"
+              >
+                <MapCaptionOverlay
+                  scene={activeScene}
+                  tripStartDate={trip.startDate}
+                  tripEndDate={trip.endDate}
+                  totalSpentMinor={totalSpentMinor}
+                />
+              </motion.div>
+            ) : null}
+          </>
+        )}
+
+        {/* Top HUD: Scene Counter & Map Compass Badge (always visible above map & scenarios) */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2">
           <Badge variant="secondary" className="gap-1.5 bg-surface-elevated/90 backdrop-blur-sm">
             <Compass className="h-3.5 w-3.5 text-primary" />
             <span>
@@ -748,53 +891,6 @@ export function TripMovie({
             {formatClock(currentMs)} / {formatClock(totalDurationMs)}
           </Badge>
         </div>
-
-        {/* Active DiceBear Actors Strip (Bouncing Entrance on Scene Change) */}
-        {activeActors.length > 0 && activeScene?.type !== "travel" ? (
-          <div className="pointer-events-none absolute right-3 top-12 flex -space-x-2">
-            {activeActors.map((actor, idx) => (
-              <motion.div
-                key={`${activeScene?.id}-${actor.id}`}
-                initial={prefersReducedMotion ? false : { scale: 0.5, y: 12, opacity: 0 }}
-                animate={
-                  prefersReducedMotion ? { opacity: 1 } : { scale: 1, y: [10, -7, 0], opacity: 1 }
-                }
-                transition={{ duration: 0.42, delay: idx * 0.05, ease: "easeOut" }}
-                className="relative h-10 w-10 overflow-hidden rounded-pill bg-surface-elevated shadow-soft"
-                style={{ border: `2.5px solid ${actor.info.color}` }}
-                title={actor.info.name}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={actor.info.uri}
-                  alt={actor.info.name}
-                  className="h-full w-full object-cover"
-                />
-              </motion.div>
-            ))}
-          </div>
-        ) : null}
-
-        {/* Story Scene Caption Overlay */}
-        {activeScene ? (
-          <motion.div
-            key={activeScene.id}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-            className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 right-3 max-w-xl rounded-sheet border border-border p-3.5 shadow-soft backdrop-blur-md"
-          >
-            <MovieSceneStage
-              scene={activeScene}
-              tripStartDate={trip.startDate}
-              tripEndDate={trip.endDate}
-              totalSpentMinor={totalSpentMinor}
-              avatarById={avatarDataByMemberId}
-              memberNameById={memberNameById}
-              prefersReducedMotion={prefersReducedMotion}
-            />
-          </motion.div>
-        ) : null}
 
         <audio ref={audioRef} src="/audio/trip-theme.wav" loop preload="none" />
       </div>
