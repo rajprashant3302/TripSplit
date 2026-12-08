@@ -1,4 +1,5 @@
 import * as React from "react";
+import Image from "next/image";
 
 import { cn } from "@/lib/utils";
 
@@ -6,6 +7,7 @@ export interface AvatarMember {
   id: string;
   name: string;
   color?: string;
+  avatarUrl?: string;
   isOnline?: boolean;
 }
 
@@ -59,7 +61,18 @@ export function AvatarStack({ members, max = 4, size = "md", className }: Avatar
             )}
             style={{ backgroundColor: bgColor }}
           >
-            <span>{getInitials(member.name)}</span>
+            {member.avatarUrl ? (
+              <Image
+                src={member.avatarUrl}
+                alt={member.name}
+                width={44}
+                height={44}
+                unoptimized
+                className="h-full w-full rounded-pill object-cover"
+              />
+            ) : (
+              <span>{getInitials(member.name)}</span>
+            )}
             {member.isOnline ? (
               <span
                 aria-label={`${member.name} is online`}

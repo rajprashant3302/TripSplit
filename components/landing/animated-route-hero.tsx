@@ -1,150 +1,302 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, MapPin, ShieldCheck, Split } from "lucide-react";
+import {
+  Car,
+  ChevronRight,
+  GitBranch,
+  MapPin,
+  ShieldCheck,
+  UserPlus,
+  Utensils,
+} from "lucide-react";
 
-import { AnimatedMoney } from "@/components/ui-kit/animated-money";
+import { Badge } from "@/components/ui/badge";
+import { AnimatedMoney, CategoryChip, ModeChip, Money, TripSplitLogo } from "@/components/ui-kit";
 import { LANDING_CONTENT } from "@/content/landing";
 
-const HeroLeafletMap = dynamic(() => import("@/components/landing/hero-leaflet-map"), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-52 w-full items-center justify-center rounded-[14px] border border-border/70 bg-surface text-xs font-medium text-muted-foreground sm:h-60">
-      Loading India route map…
-    </div>
-  ),
-});
+const BEHIND_ROUTE_PATH =
+  "M 24 355 C 110 345, 95 140, 210 135 C 325 130, 345 315, 455 280 C 510 262, 525 110, 545 68";
 
 /**
- * Premium SaaS Hero preview card featuring a live Leaflet OpenStreetMap of India,
- * JetBrains Mono count-up total spend, and Framer Motion scroll-parallax floating metric cards.
+ * Realistic smartphone mockup rendering live TripSplit UI components (gradient balance card,
+ * route chips, and Rajasthan expense list), orbited by parallax glass badges over a
+ * self-drawing route line with a moving travel vehicle.
  */
 export function AnimatedRouteHero() {
-  const cardRef = React.useRef<HTMLDivElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
-  const [heroAmountPaise, setHeroAmountPaise] = React.useState(0);
+  const [owedPaise, setOwedPaise] = React.useState(0);
 
-  // Count-up trigger from ₹0 -> ₹15,600 on initial mount (instant if reduced-motion)
   React.useEffect(() => {
     if (prefersReducedMotion) {
-      setHeroAmountPaise(LANDING_CONTENT.hero.preview.totalPaise);
+      setOwedPaise(LANDING_CONTENT.hero.phoneMockup.owedPaise);
       return;
     }
     const timer = window.setTimeout(() => {
-      setHeroAmountPaise(LANDING_CONTENT.hero.preview.totalPaise);
-    }, 180);
+      setOwedPaise(LANDING_CONTENT.hero.phoneMockup.owedPaise);
+    }, 120);
     return () => window.clearTimeout(timer);
   }, [prefersReducedMotion]);
 
   const { scrollYProgress } = useScroll({
-    target: cardRef,
+    target: stageRef,
     offset: ["start end", "end start"],
   });
 
-  const floatLeftY = useTransform(
+  const parallaxTop = useTransform(
     scrollYProgress,
     [0, 1],
-    prefersReducedMotion ? [0, 0] : [10, -14]
+    prefersReducedMotion ? [0, 0] : [14, -18]
   );
-  const floatRightY = useTransform(
+  const parallaxBottom = useTransform(
     scrollYProgress,
     [0, 1],
-    prefersReducedMotion ? [0, 0] : [16, -20]
+    prefersReducedMotion ? [0, 0] : [-8, 16]
   );
+
+  const phoneData = LANDING_CONTENT.hero.phoneMockup;
+  const orbit = LANDING_CONTENT.hero.orbitCards;
 
   return (
-    <div ref={cardRef} className="relative">
-      {/* Main Glass Product Card */}
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-[20px] border border-border/70 bg-surface-elevated/90 p-5 shadow-[0_2px_6px_rgba(11,16,32,0.04),0_20px_50px_-14px_rgba(79,70,229,0.16)] backdrop-blur-xl transition-transform duration-200 hover:-translate-y-1 dark:border-white/10 dark:bg-surface-elevated/80 sm:p-6"
+    <div
+      ref={stageRef}
+      className="relative mx-auto flex w-full max-w-[540px] flex-col items-center justify-center py-4 lg:min-h-[560px]"
+    >
+      {/* Self-drawing route arc + animated vehicle behind the phone */}
+      <svg
+        viewBox="0 0 560 440"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none overflow-visible"
+        aria-hidden="true"
       >
-        {/* Header Row */}
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-pill border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
-              <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {LANDING_CONTENT.hero.preview.tripTitle}
-            </span>
-            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
-              {LANDING_CONTENT.hero.preview.tripSubtitle}
-            </p>
-          </div>
-          <div className="shrink-0 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Actual spend
-            </p>
-            <AnimatedMoney
-              paise={heroAmountPaise}
-              tone="neutral"
-              decimals="never"
-              durationMs={750}
-              className="text-lg font-extrabold sm:text-xl"
+        <defs>
+          <linearGradient id="heroRouteGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#FF6B4A" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#10B981" stopOpacity="0.85" />
+          </linearGradient>
+        </defs>
+
+        {/* Faint dashed guide */}
+        <path
+          d={BEHIND_ROUTE_PATH}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeDasharray="6 8"
+          className="text-primary/15 dark:text-white/10"
+        />
+
+        {/* Animated self-drawing path */}
+        <motion.path
+          d={BEHIND_ROUTE_PATH}
+          fill="none"
+          stroke="url(#heroRouteGrad)"
+          strokeWidth="4"
+          strokeLinecap="round"
+          initial={prefersReducedMotion ? false : { pathLength: 0, opacity: 0.4 }}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={{ duration: 1.8, ease: "easeInOut" }}
+        />
+
+        {/* Moving compact cab icon gliding along path behind phone */}
+        {!prefersReducedMotion ? (
+          <g>
+            <animateMotion
+              dur="9s"
+              repeatCount="indefinite"
+              rotate="auto"
+              path={BEHIND_ROUTE_PATH}
             />
-          </div>
+            <rect
+              x="-16"
+              y="-10"
+              width="32"
+              height="20"
+              rx="6"
+              fill="#4F46E5"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            <rect x="-8" y="-6" width="16" height="12" rx="3" fill="#E0E7FF" />
+          </g>
+        ) : null}
+      </svg>
+
+      {/* Realistic Phone Frame rendering actual app components (fixed min-dimensions prevent CLS) */}
+      <div className="relative z-10 w-full max-w-[304px] rounded-[36px] border-[6px] border-[#0B1020] bg-surface shadow-[0_24px_60px_-14px_rgba(11,16,32,0.28)] dark:border-slate-700 sm:max-w-[318px]">
+        {/* Subtle Phone Top Speaker / Island */}
+        <div className="flex items-center justify-between px-5 pb-2 pt-3 text-[10px] font-semibold text-muted-foreground">
+          <span className="font-mono">9:41</span>
+          <span
+            className="h-3.5 w-16 rounded-pill bg-[#0B1020] dark:bg-slate-800"
+            aria-hidden="true"
+          />
+          <span className="font-mono">5G</span>
         </div>
 
-        {/* Clean Uncluttered India Leaflet Map */}
-        <HeroLeafletMap />
+        {/* Real App Screen Content */}
+        <div className="space-y-3 px-3.5 pb-4 pt-1">
+          {/* App Top Header */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <TripSplitLogo className="h-6 w-6 rounded-[7px]" />
+              <span className="truncate text-xs font-extrabold text-ink">{phoneData.tripName}</span>
+            </div>
+            <Badge variant="positive" className="px-2 py-0.5 text-[10px] font-bold">
+              {phoneData.statusLabel}
+            </Badge>
+          </div>
 
-        {/* Parallax Floating Split & Settlement Summary Cards */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <motion.div
-            style={{ y: floatLeftY }}
-            className="flex items-start justify-between gap-3 rounded-[20px] border border-border/70 bg-surface/90 p-3.5 shadow-soft backdrop-blur-md transition-transform duration-200 hover:-translate-y-1 dark:border-white/10 dark:bg-surface/80"
-          >
-            <div className="flex min-w-0 items-start gap-2.5">
-              <span className="bg-accent/12 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-accent">
-                <Split className="h-4 w-4" strokeWidth={1.75} />
+          {/* Gradient Balance Card */}
+          <div className="rounded-[18px] bg-gradient-to-br from-primary via-indigo-600 to-violet-600 p-3.5 text-white shadow-soft">
+            <p className="text-[11px] font-medium text-indigo-100">{phoneData.balanceTitle}</p>
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <AnimatedMoney
+                paise={owedPaise}
+                tone="neutral"
+                decimals="never"
+                durationMs={700}
+                className="text-2xl font-extrabold text-white"
+              />
+              <span className="rounded-pill bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
+                {phoneData.balanceSub}
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-ink">
-                  {LANDING_CONTENT.hero.preview.floatingExpenseTitle}
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                  {LANDING_CONTENT.hero.preview.floatingExpenseNote}
-                </p>
-              </div>
             </div>
-            <AnimatedMoney
-              paise={
-                prefersReducedMotion
-                  ? LANDING_CONTENT.hero.preview.floatingExpensePaise
-                  : heroAmountPaise > 0
-                    ? LANDING_CONTENT.hero.preview.floatingExpensePaise
-                    : 0
-              }
-              tone="neutral"
-              decimals="never"
-              className="shrink-0 text-xs font-bold"
-            />
-          </motion.div>
+          </div>
 
-          <motion.div
-            style={{ y: floatRightY }}
-            className="flex items-start gap-2.5 rounded-[20px] border border-positive/25 bg-positive/10 p-3.5 shadow-soft backdrop-blur-md transition-transform duration-200 hover:-translate-y-1 dark:border-positive/20 dark:bg-positive/10"
-          >
-            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-positive/15 text-positive">
-              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-xs font-bold text-ink">
-                  {LANDING_CONTENT.hero.preview.floatingSettleTitle}
-                </p>
-                <ArrowRight className="h-3 w-3 shrink-0 text-positive" strokeWidth={1.75} />
-              </div>
-              <p className="mt-0.5 line-clamp-1 font-mono text-[11px] font-medium text-positive">
-                {LANDING_CONTENT.hero.preview.floatingSettleNote}
-              </p>
+          {/* Route Chips Chain */}
+          <div className="rounded-[14px] border border-border/80 bg-surface-elevated p-2.5 dark:border-white/10">
+            <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <MapPin className="h-3 w-3 text-primary" strokeWidth={1.75} />
+              <span>Route stops</span>
             </div>
-          </motion.div>
+            <div className="flex flex-wrap items-center gap-1">
+              {phoneData.routeChips.map((stop, idx) => (
+                <React.Fragment key={stop}>
+                  <span className="rounded-pill bg-secondary px-2 py-0.5 text-[10px] font-bold text-ink">
+                    {stop}
+                  </span>
+                  {idx < phoneData.routeChips.length - 1 ? (
+                    <ChevronRight
+                      className="h-3 w-3 shrink-0 text-muted-foreground"
+                      strokeWidth={1.75}
+                    />
+                  ) : null}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          {/* Recent Expenses List using real CategoryChip & Money */}
+          <div className="space-y-1.5 rounded-[14px] border border-border/80 bg-surface-elevated p-2.5 dark:border-white/10">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Recent expenses
+            </p>
+            <div className="divide-y divide-border/60 dark:divide-white/10">
+              {phoneData.recentExpenses.map((exp) => (
+                <div
+                  key={exp.id}
+                  className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <CategoryChip
+                        category={exp.category}
+                        className="px-1.5 py-0 text-[9px] font-bold [&>svg]:h-2.5 [&>svg]:w-2.5"
+                      />
+                      <span className="truncate text-[11px] font-bold text-ink">{exp.title}</span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                      {exp.subtitle}
+                    </p>
+                  </div>
+                  <Money
+                    paise={exp.amountMinor}
+                    tone="neutral"
+                    decimals="never"
+                    className="shrink-0 text-[11px] font-bold"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      </motion.div>
+      </div>
+
+      {/* Desktop / Tablet Orbiting Parallax Floating Glass Cards */}
+      <div className="hidden lg:block">
+        {/* 1. Top-Left: Neha joined on Day 4 (Green) */}
+        <motion.div
+          style={{ y: parallaxTop }}
+          animate={prefersReducedMotion ? undefined : { y: [0, -6, 0] }}
+          transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute left-0 top-14 z-20 flex items-center gap-2 rounded-[16px] border border-positive/35 bg-positive/15 px-3 py-2 shadow-soft backdrop-blur-xl dark:bg-positive/20"
+        >
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-pill bg-positive text-white">
+            <UserPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </span>
+          <span className="text-xs font-bold text-ink">{orbit.join}</span>
+        </motion.div>
+
+        {/* 2. Top-Right: 3 payments instead of 9 (Indigo) */}
+        <motion.div
+          style={{ y: parallaxBottom }}
+          animate={prefersReducedMotion ? undefined : { y: [0, 6, 0] }}
+          transition={{ duration: 4.8, delay: 0.4, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute right-0 top-24 z-20 flex items-center gap-2 rounded-[16px] border border-primary/30 bg-primary/15 px-3 py-2 shadow-soft backdrop-blur-xl dark:bg-primary/25"
+        >
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-pill bg-primary text-white">
+            <GitBranch className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </span>
+          <span className="text-xs font-bold text-ink">{orbit.settlements}</span>
+        </motion.div>
+
+        {/* 3. Bottom-Left: Riya paid ₹2,400 for dinner (Coral) */}
+        <motion.div
+          style={{ y: parallaxBottom }}
+          animate={prefersReducedMotion ? undefined : { y: [0, 5, 0] }}
+          transition={{ duration: 4.5, delay: 0.2, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute bottom-24 left-0 z-20 flex items-center gap-2 rounded-[16px] border border-accent/35 bg-accent/15 px-3 py-2 shadow-soft backdrop-blur-xl dark:bg-accent/20"
+        >
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-pill bg-accent text-white">
+            <Utensils className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </span>
+          <span className="text-xs font-bold text-ink">{orbit.dinner}</span>
+        </motion.div>
+
+        {/* 4. Bottom-Right: Jaipur > Ajmer by cab (ModeChip) */}
+        <motion.div
+          style={{ y: parallaxTop }}
+          animate={prefersReducedMotion ? undefined : { y: [0, -5, 0] }}
+          transition={{ duration: 5.0, delay: 0.6, repeat: Infinity, ease: "easeInOut" }}
+          className="bg-surface-elevated/88 absolute bottom-14 right-0 z-20 flex items-center gap-2 rounded-[16px] border border-border/80 px-3 py-2 shadow-soft backdrop-blur-xl dark:border-white/15"
+        >
+          <span className="text-xs font-bold text-ink">{orbit.legPrefix} by cab</span>
+          <ModeChip mode="car" className="px-2 py-0.5 text-[10px]" />
+        </motion.div>
+      </div>
+
+      {/* Mobile Compact Floating Cards Grid (390px zero-overflow layout) */}
+      <div className="mt-4 grid w-full grid-cols-2 gap-2 lg:hidden">
+        <div className="bg-positive/12 flex items-center gap-1.5 rounded-[14px] border border-positive/30 px-2.5 py-2 text-[11px] font-bold text-ink">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-positive" strokeWidth={1.75} />
+          <span className="truncate">{orbit.join}</span>
+        </div>
+        <div className="bg-accent/12 flex items-center gap-1.5 rounded-[14px] border border-accent/30 px-2.5 py-2 text-[11px] font-bold text-ink">
+          <Utensils className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.75} />
+          <span className="truncate">{orbit.dinner}</span>
+        </div>
+        <div className="bg-primary/12 flex items-center gap-1.5 rounded-[14px] border border-primary/30 px-2.5 py-2 text-[11px] font-bold text-ink">
+          <GitBranch className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={1.75} />
+          <span className="truncate">{orbit.settlements}</span>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-[14px] border border-border/80 bg-surface-elevated/90 px-2.5 py-2 text-[11px] font-bold text-ink dark:border-white/15">
+          <Car className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.75} />
+          <span className="truncate">{orbit.legPrefix} by cab</span>
+        </div>
+      </div>
     </div>
   );
 }

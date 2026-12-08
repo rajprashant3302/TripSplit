@@ -1,30 +1,16 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { motion, MotionConfig, useReducedMotion } from "framer-motion";
-import {
-  ArrowRight,
-  Calculator,
-  Calendar,
-  Film,
-  GitBranch,
-  KeyRound,
-  Map as MapIcon,
-  MapPin,
-  Plus,
-  QrCode,
-  ShieldCheck,
-} from "lucide-react";
+import { MotionConfig } from "framer-motion";
+import { ArrowRight, KeyRound, Plus, ShieldCheck, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { useIdentity } from "@/components/auth/identity-provider";
 import { AnimatedRouteHero } from "@/components/landing/animated-route-hero";
-import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,64 +22,110 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AvatarStack, EmptyState, ErrorState, SkeletonCard } from "@/components/ui-kit";
-import { LANDING_CONTENT, type LandingFeatureItem } from "@/content/landing";
+import { AvatarStack } from "@/components/ui-kit";
+import { LANDING_CONTENT } from "@/content/landing";
 import { useMyTripsQuery } from "@/lib/queries/trips";
 import { cn } from "@/lib/utils";
 
-const FEATURE_ICON_MAP: Record<
-  LandingFeatureItem["icon"],
-  React.ComponentType<{ className?: string; strokeWidth?: number }>
-> = {
-  map: MapIcon,
-  calculator: Calculator,
-  calendar: Calendar,
-  gitBranch: GitBranch,
-  qrCode: QrCode,
-  film: Film,
-};
+const LandingBelowFold = dynamic(() => import("@/components/landing/landing-below-fold"), {
+  loading: () => <div className="min-h-[600px]" aria-hidden="true" />,
+});
 
-const TONE_CLASSES: Record<"primary" | "accent" | "positive", string> = {
-  primary: "bg-primary/12 text-primary border-primary/20",
-  accent: "bg-accent/12 text-accent border-accent/20",
-  positive: "bg-positive/12 text-positive border-positive/20",
-};
+const DEMO_TIP_KEY = "tripsplit_seen_demo_tip_v1";
 
-function Reveal({
-  children,
-  index = 0,
-  className,
-}: {
-  children: React.ReactNode;
-  index?: number;
-  className?: string;
-}) {
-  const prefersReducedMotion = useReducedMotion();
-  return (
-    <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{
-        duration: 0.42,
-        delay: prefersReducedMotion ? 0 : index * 0.06,
-        ease: "easeOut",
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
+const SOFTWARE_APP_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "TripSplit",
+  applicationCategory: "TravelApplication",
+  operatingSystem: "Any (Web, Android PWA, iOS PWA)",
+  url: process.env.NEXT_PUBLIC_APP_URL || "https://tripsplit.vercel.app",
+  description:
+    "Collaborative multi-stop trip planner with a live India route map, date-aware expense splits in integer paise, and instant UPI settlements.",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "INR",
+  },
+};
 
 export default function LandingPage() {
   const router = useRouter();
   const { userId, ready } = useIdentity();
   const myTripsQuery = useMyTripsQuery(userId);
-  const prefersReducedMotion = useReducedMotion();
 
   const [joinOpen, setJoinOpen] = React.useState(false);
   const [inviteCode, setInviteCode] = React.useState("");
+  const [showDemoTip, setShowDemoTip] = React.useState(false);
+  const [hideStickyCta, setHideStickyCta] = React.useState(false);
+
+  // First-visit tooltip check + final CTA intersection detection (for sticky mobile CTA bar)
+  React.useEffect(() => {
+    try {
+      if (!window.localStorage.getItem(DEMO_TIP_KEY)) {
+        setShowDemoTip(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    let observer: IntersectionObserver | null = null;
+    const attach = () => {
+      const target = document.getElementById("final-cta");
+      if (!target || observer) return;
+      observer = new IntersectionObserver(
+        (entries) => {
+          setHideStickyCta(entries.some((entry) => entry.isIntersecting));
+        },
+        { threshold: 0.08 }
+      );
+      observer.observe(target);
+    };
+
+    attach();
+    const timer = window.setInterval(attach, 400);
+    return () => {
+      window.clearInterval(timer);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const dismissDemoTip = React.useCallback(() => {
+    setShowDemoTip(false);
+    try {
+      window.localStorage.setItem(DEMO_TIP_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Load DiceBear 'adventurer' portraits asynchronously after initial LCP paint (cuts ~110 kB First Load JS)
+  const [heroCrewAvatars, setHeroCrewAvatars] = React.useState<
+    Array<{ id: string; name: string; color: string; isOnline: boolean; avatarUrl?: string }>
+  >(() => LANDING_CONTENT.hero.crewMembers.map((m) => ({ ...m })));
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void Promise.all([import("@dicebear/core"), import("@dicebear/collection")]).then(
+      ([{ createAvatar }, { adventurer }]) => {
+        if (cancelled) return;
+        setHeroCrewAvatars(
+          LANDING_CONTENT.hero.crewMembers.map((member) => {
+            const bgHex = member.color.replace(/^#/, "");
+            const uri = createAvatar(adventurer, {
+              seed: member.name,
+              backgroundColor: [bgHex],
+              radius: 50,
+            }).toDataUri();
+            return { ...member, avatarUrl: uri };
+          })
+        );
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,21 +141,30 @@ export default function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-surface text-ink">
+      <div className="min-h-screen overflow-x-clip bg-surface text-ink">
+        {/* Structured Data for Search & Sharing */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SOFTWARE_APP_JSON_LD) }}
+        />
+
         <LandingNavbar onOpenJoinDialog={() => setJoinOpen(true)} />
 
-        <main>
-          {/* 1. Hero Section: Mesh gradient + subtle dotted-map pattern */}
-          <section className="relative overflow-hidden py-16 lg:py-28">
-            {/* Soft indigo-to-violet mesh gradient with coral accent glow */}
+        <main className="pb-20 md:pb-0">
+          {/* Above-the-Fold Hero: Mesh gradient + dotted-map pattern + subtle SVG grain */}
+          <section
+            aria-labelledby="hero-heading"
+            className="relative overflow-hidden py-14 sm:py-16 lg:py-24"
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
             >
-              <div className="from-primary/18 via-violet-500/14 to-accent/18 absolute -top-40 left-1/2 h-[520px] w-[780px] -translate-x-1/2 rounded-full bg-gradient-to-tr blur-3xl dark:from-primary/25 dark:via-violet-600/20 dark:to-accent/15" />
-              <div className="bg-accent/12 absolute -bottom-24 right-[-10%] h-[360px] w-[420px] rounded-full blur-3xl dark:bg-accent/10" />
+              {/* Soft indigo-to-violet mesh gradient + coral highlight */}
+              <div className="via-violet-500/16 to-accent/18 dark:from-primary/28 absolute -top-40 left-1/2 h-[540px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-primary/20 blur-3xl dark:via-violet-600/20 dark:to-accent/15" />
+              <div className="bg-accent/14 absolute -bottom-24 right-[-10%] h-[360px] w-[440px] rounded-full blur-3xl dark:bg-accent/10" />
 
-              {/* Faint dotted-map SVG grid texture */}
+              {/* Dotted-map texture + subtle SVG grain */}
               <svg
                 className="h-full w-full text-primary/[0.08] dark:text-white/[0.05]"
                 xmlns="http://www.w3.org/2000/svg"
@@ -137,26 +178,39 @@ export default function LandingPage() {
                   >
                     <circle cx="2" cy="2" r="1.35" fill="currentColor" />
                   </pattern>
+                  <filter id="landing-grain">
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency="0.85"
+                      numOctaves="3"
+                      stitchTiles="stitch"
+                    />
+                  </filter>
                 </defs>
                 <rect width="100%" height="100%" fill="url(#landing-dotted-map)" />
+                <rect
+                  width="100%"
+                  height="100%"
+                  filter="url(#landing-grain)"
+                  opacity="0.03"
+                  className="dark:opacity-[0.04]"
+                />
               </svg>
             </div>
 
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-                {/* Left Column Copy */}
-                <motion.div
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: "easeOut" }}
-                  className="space-y-6 lg:col-span-6"
-                >
-                  <div className="inline-flex items-center gap-2 rounded-pill border border-primary/20 bg-surface-elevated/80 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur-md dark:border-white/10">
+              <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+                {/* Left Column: Instant first-frame paint for optimal LCP & zero CLS */}
+                <div className="space-y-6 lg:col-span-6">
+                  <div className="inline-flex max-w-full items-center gap-2 rounded-pill border border-primary/20 bg-surface-elevated/85 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur-md dark:border-white/10">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    <span>{LANDING_CONTENT.hero.eyebrow}</span>
+                    <span className="truncate">{LANDING_CONTENT.hero.eyebrow}</span>
                   </div>
 
-                  <h1 className="text-[36px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px] lg:text-[62px] xl:text-[68px]">
+                  <h1
+                    id="hero-heading"
+                    className="text-[36px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px] lg:text-[62px] xl:text-[68px]"
+                  >
                     {LANDING_CONTENT.hero.headlineBefore}
                     <span className="bg-gradient-to-r from-primary via-violet-500 to-accent bg-clip-text text-transparent">
                       {LANDING_CONTENT.hero.headlineHighlight}
@@ -168,7 +222,7 @@ export default function LandingPage() {
                     {LANDING_CONTENT.hero.subheadline}
                   </p>
 
-                  {/* Primary + Secondary CTAs + Text link */}
+                  {/* Primary & Secondary CTAs + First-Visit Tooltip + Text Link */}
                   <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                     <Button
                       size="lg"
@@ -181,35 +235,65 @@ export default function LandingPage() {
                       </Link>
                     </Button>
 
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      asChild
-                      className="w-full rounded-[14px] border-border/80 bg-surface-elevated/80 px-6 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5 dark:border-white/15 sm:w-auto"
-                    >
-                      <Link href={LANDING_CONTENT.hero.secondaryCta.href}>
-                        {LANDING_CONTENT.hero.secondaryCta.label}
-                        <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-                      </Link>
-                    </Button>
+                    <div className="relative w-full sm:w-auto">
+                      <Button
+                        size="lg"
+                        variant="outline"
+                        asChild
+                        onClick={dismissDemoTip}
+                        className="w-full rounded-[14px] border-border/80 bg-surface-elevated/85 px-6 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5 dark:border-white/15 sm:w-auto"
+                      >
+                        <Link href={LANDING_CONTENT.hero.secondaryCta.href}>
+                          {LANDING_CONTENT.hero.secondaryCta.label}
+                          <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                        </Link>
+                      </Button>
+
+                      {/* First-visit subtle tooltip pointing to "Try the live demo" */}
+                      {showDemoTip ? (
+                        <div
+                          role="status"
+                          className="absolute -bottom-11 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-pill border border-primary/25 bg-ink px-3 py-1 text-[11px] font-semibold text-surface shadow-soft dark:bg-surface-elevated dark:text-ink sm:inline-flex"
+                        >
+                          <Sparkles className="h-3 w-3 shrink-0 text-accent" strokeWidth={1.75} />
+                          <span>{LANDING_CONTENT.hero.firstVisitTip}</span>
+                          <button
+                            type="button"
+                            onClick={dismissDemoTip}
+                            aria-label="Dismiss demo tip"
+                            className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-pill hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <X className="h-3 w-3" strokeWidth={2} />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => setJoinOpen(true)}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-sm font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline sm:justify-start"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-card px-2 text-sm font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:justify-start"
                     >
                       <KeyRound className="h-4 w-4" strokeWidth={1.75} />
                       {LANDING_CONTENT.hero.joinLink.label}
                     </button>
                   </div>
 
-                  {/* Trust Line */}
-                  <p className="text-xs font-medium text-muted-foreground sm:text-sm">
+                  {/* Trust line */}
+                  <p className="pt-1 text-xs font-medium text-muted-foreground sm:pt-3 sm:text-sm">
                     {LANDING_CONTENT.hero.trustLine}
                   </p>
-                </motion.div>
 
-                {/* Right Column Product Preview */}
+                  {/* Small AvatarStack of 4 DiceBear Avatars (Aman, Riya, Karan, Neha) + Caption */}
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <AvatarStack members={heroCrewAvatars} max={4} size="md" />
+                    <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                      {LANDING_CONTENT.hero.crewCaption}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Right Column (stacked below on mobile): Realistic Phone Mockup + Orbiting Cards */}
                 <div className="lg:col-span-6">
                   <AnimatedRouteHero />
                 </div>
@@ -217,299 +301,44 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* 2. Engine Guarantees & Worked Proof */}
-          <section className="border-y border-border/60 bg-surface-elevated/50 py-16 dark:border-white/10 dark:bg-surface-elevated/25 lg:py-24">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <Reveal className="max-w-2xl space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                  {LANDING_CONTENT.proofSection.eyebrow}
-                </p>
-                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
-                  {LANDING_CONTENT.proofSection.title}
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  {LANDING_CONTENT.proofSection.subtitle}
-                </p>
-              </Reveal>
-
-              <div className="mt-10 grid gap-5 sm:grid-cols-3">
-                {LANDING_CONTENT.proofSection.items.map((item, idx) => (
-                  <Reveal key={item.id} index={idx}>
-                    <div className="flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.08)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-white/10">
-                      <div className="space-y-3">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-pill border px-2.5 py-1 text-[11px] font-bold",
-                            TONE_CLASSES[item.tone]
-                          )}
-                        >
-                          {item.label}
-                        </span>
-                        <h3 className="text-base font-bold text-ink">{item.headline}</h3>
-                        <p className="font-mono text-sm font-semibold text-ink">
-                          {item.amountLabel}
-                        </p>
-                      </div>
-                      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                        {item.explanation}
-                      </p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* 3. Your Trips Workspace */}
-          <section className="py-16 lg:py-24">
-            <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-                    {LANDING_CONTENT.tripsSection.title}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {LANDING_CONTENT.tripsSection.subtitle}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" asChild className="rounded-[12px]">
-                  <Link href="/new">
-                    <Plus className="h-4 w-4" strokeWidth={1.75} />
-                    {LANDING_CONTENT.tripsSection.newButton}
-                  </Link>
-                </Button>
-              </div>
-
-              {!ready || (userId && myTripsQuery.isLoading) ? (
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  <SkeletonCard variant="card" />
-                  <SkeletonCard variant="card" />
-                </div>
-              ) : myTripsQuery.isError ? (
-                <ErrorState
-                  title="Could not load your trips"
-                  message={
-                    myTripsQuery.error instanceof Error
-                      ? myTripsQuery.error.message
-                      : "Unable to fetch memberships."
-                  }
-                  onRetry={() => void myTripsQuery.refetch()}
-                />
-              ) : !myTripsQuery.data || myTripsQuery.data.length === 0 ? (
-                <div className="rounded-[20px] border border-border/70 bg-surface-elevated/80 p-2 shadow-soft dark:border-white/10">
-                  <EmptyState
-                    icon={<MapPin className="h-6 w-6" strokeWidth={1.75} />}
-                    title={LANDING_CONTENT.tripsSection.emptyTitle}
-                    description={LANDING_CONTENT.tripsSection.emptyDescription}
-                    action={
-                      <div className="flex flex-wrap justify-center gap-2.5">
-                        <Button asChild>
-                          <Link href="/new">
-                            <Plus className="h-4 w-4" strokeWidth={1.75} />
-                            {LANDING_CONTENT.hero.primaryCta.label}
-                          </Link>
-                        </Button>
-                        <Button variant="outline" asChild>
-                          <Link href="/demo">{LANDING_CONTENT.hero.secondaryCta.label}</Link>
-                        </Button>
-                        <Button variant="ghost" onClick={() => setJoinOpen(true)}>
-                          {LANDING_CONTENT.hero.joinLink.label}
-                        </Button>
-                      </div>
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {myTripsQuery.data.map(({ trip, membership, members }, idx) => (
-                    <Reveal key={trip.id} index={idx}>
-                      <Link
-                        href={`/trip/${trip.id}`}
-                        className="group flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-5 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.08)] transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md dark:border-white/10"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="text-base font-bold text-ink transition-colors group-hover:text-primary">
-                              {trip.name}
-                            </h3>
-                            <Badge variant={trip.status === "open" ? "positive" : "secondary"}>
-                              {trip.status}
-                            </Badge>
-                          </div>
-
-                          {trip.origin || trip.destination ? (
-                            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} />
-                              {trip.origin || "Start"} → {trip.destination || "End"}
-                            </p>
-                          ) : null}
-
-                          {trip.start_date ? (
-                            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              {format(new Date(`${trip.start_date}T00:00:00`), "dd MMM yyyy")}
-                              {trip.end_date
-                                ? ` – ${format(new Date(`${trip.end_date}T00:00:00`), "dd MMM")}`
-                                : ""}
-                            </p>
-                          ) : null}
-                        </div>
-
-                        <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5 dark:border-white/10">
-                          <AvatarStack
-                            members={members.map((m) => ({
-                              id: m.id,
-                              name: m.name,
-                              color: m.color,
-                            }))}
-                            max={4}
-                            size="sm"
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="font-mono text-[11px]">
-                              {trip.join_code}
-                            </Badge>
-                            <Badge variant="secondary" className="text-[10px] capitalize">
-                              {membership.role}
-                            </Badge>
-                          </div>
-                        </div>
-                      </Link>
-                    </Reveal>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* 4. Features Grid */}
-          <section
-            id="features"
-            className="scroll-mt-16 border-t border-border/60 bg-surface-elevated/40 py-16 dark:border-white/10 dark:bg-surface-elevated/20 lg:py-28"
-          >
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <Reveal className="max-w-2xl space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                  {LANDING_CONTENT.featuresSection.eyebrow}
-                </p>
-                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
-                  {LANDING_CONTENT.featuresSection.title}
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  {LANDING_CONTENT.featuresSection.subtitle}
-                </p>
-              </Reveal>
-
-              <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {LANDING_CONTENT.featuresSection.items.map((feature, idx) => {
-                  const Icon = FEATURE_ICON_MAP[feature.icon];
-                  return (
-                    <Reveal key={feature.id} index={idx}>
-                      <div className="flex h-full flex-col justify-between rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.07)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md dark:border-white/10">
-                        <div>
-                          <div
-                            className={cn(
-                              "inline-flex h-11 w-11 items-center justify-center rounded-[14px] border",
-                              TONE_CLASSES[feature.tone]
-                            )}
-                          >
-                            <Icon className="h-5 w-5" strokeWidth={1.75} />
-                          </div>
-                          <h3 className="mt-4 text-lg font-bold tracking-tight text-ink">
-                            {feature.title}
-                          </h3>
-                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            {feature.description}
-                          </p>
-                        </div>
-                        <p className="mt-5 border-t border-border/60 pt-3 font-mono text-[11px] font-medium text-muted-foreground dark:border-white/10">
-                          {feature.detail}
-                        </p>
-                      </div>
-                    </Reveal>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* 5. How It Works */}
-          <section id="how-it-works" className="scroll-mt-16 py-16 lg:py-28">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <Reveal className="max-w-xl space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                  {LANDING_CONTENT.howItWorks.eyebrow}
-                </p>
-                <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-4xl">
-                  {LANDING_CONTENT.howItWorks.title}
-                </h2>
-              </Reveal>
-
-              <div className="mt-12 grid gap-6 md:grid-cols-3">
-                {LANDING_CONTENT.howItWorks.steps.map((step, idx) => (
-                  <Reveal key={step.number} index={idx}>
-                    <div className="h-full rounded-[20px] border border-border/70 bg-surface-elevated p-6 shadow-[0_1px_3px_rgba(11,16,32,0.04),0_12px_32px_-8px_rgba(79,70,229,0.07)] transition-all duration-200 hover:-translate-y-1 dark:border-white/10">
-                      <span className="inline-flex rounded-[10px] bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
-                        {step.number}
-                      </span>
-                      <h3 className="mt-4 text-lg font-bold tracking-tight text-ink">
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                        {step.description}
-                      </p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* 6. Bottom Conversion Card */}
-          <section className="py-16 lg:py-24">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <Reveal>
-                <div className="relative overflow-hidden rounded-[20px] border border-primary/20 bg-gradient-to-br from-primary/10 via-surface-elevated to-accent/10 p-8 shadow-soft dark:border-white/10 dark:from-primary/20 dark:via-surface-elevated dark:to-accent/15 sm:p-12">
-                  <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-                    <div className="max-w-xl space-y-3">
-                      <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-                        {LANDING_CONTENT.bottomCta.headline}
-                      </h2>
-                      <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                        {LANDING_CONTENT.bottomCta.description}
-                      </p>
-                    </div>
-                    <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                      <Button
-                        size="lg"
-                        asChild
-                        className="rounded-[14px] shadow-float transition-transform duration-200 hover:-translate-y-0.5"
-                      >
-                        <Link href={LANDING_CONTENT.bottomCta.primaryCta.href}>
-                          <Plus className="h-5 w-5" strokeWidth={1.75} />
-                          {LANDING_CONTENT.bottomCta.primaryCta.label}
-                        </Link>
-                      </Button>
-                      <Button
-                        size="lg"
-                        variant="outline"
-                        asChild
-                        className="rounded-[14px] bg-surface-elevated/90 transition-transform duration-200 hover:-translate-y-0.5 dark:border-white/15"
-                      >
-                        <Link href={LANDING_CONTENT.bottomCta.secondaryCta.href}>
-                          {LANDING_CONTENT.bottomCta.secondaryCta.label}
-                          <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-          </section>
+          {/* Lazy-loaded Below-the-Fold Sections */}
+          <LandingBelowFold
+            ready={ready}
+            userId={userId}
+            trips={myTripsQuery.data}
+            isLoading={myTripsQuery.isLoading}
+            isError={myTripsQuery.isError}
+            errorMessage={
+              myTripsQuery.error instanceof Error
+                ? myTripsQuery.error.message
+                : "Unable to fetch memberships."
+            }
+            onRetryTrips={() => void myTripsQuery.refetch()}
+            onOpenJoinDialog={() => setJoinOpen(true)}
+          />
         </main>
 
-        <LandingFooter />
+        {/* Sticky Mobile Bottom CTA Bar ("Try the live demo", hides near final CTA) */}
+        <div
+          className={cn(
+            "fixed inset-x-4 bottom-3 z-30 transition-all duration-200 md:hidden",
+            hideStickyCta
+              ? "pointer-events-none translate-y-4 opacity-0"
+              : "translate-y-0 opacity-100"
+          )}
+        >
+          <Button
+            size="lg"
+            asChild
+            className="min-h-[48px] w-full rounded-[16px] border border-primary/20 shadow-float backdrop-blur-md"
+          >
+            <Link href={LANDING_CONTENT.hero.secondaryCta.href}>
+              <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+              {LANDING_CONTENT.hero.secondaryCta.label}
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          </Button>
+        </div>
 
         {/* Join Code Dialog */}
         <Dialog open={joinOpen} onOpenChange={setJoinOpen}>

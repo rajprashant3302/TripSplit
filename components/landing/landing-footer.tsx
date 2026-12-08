@@ -63,10 +63,15 @@ export function LandingFooter() {
           </div>
         </div>
 
-        {/* Bottom Attribution Bar */}
+        {/* Bottom Attribution + Built-in-1-day Changelog Note */}
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground dark:border-white/10 sm:flex-row sm:items-center">
           <p className="font-semibold text-ink">{LANDING_CONTENT.footer.credit}</p>
-          <p className="font-mono">Integer-paise arithmetic · Privacy-first guest rooms</p>
+          <Link
+            href="/changelog"
+            className="inline-flex items-center gap-1.5 rounded-pill border border-border/80 bg-surface px-3 py-1 font-mono text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-white/10"
+          >
+            {LANDING_CONTENT.footer.builtNote} →
+          </Link>
         </div>
       </div>
     </footer>
