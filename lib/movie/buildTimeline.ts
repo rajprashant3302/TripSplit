@@ -55,6 +55,8 @@ export interface MovieExpenseInput {
   spentAt: string;
   participants: string[];
   kind?: "actual" | "planned";
+  splitType?: "equal" | "exact";
+  hasForced?: boolean;
   stopId?: string | null;
 }
 
@@ -76,6 +78,8 @@ export interface ExpenseSceneItem {
   spentAt: string;
   participants: string[];
   kind: "actual" | "planned";
+  splitType?: "equal" | "exact";
+  hasForced?: boolean;
 }
 
 export interface IntroScenePayload {
@@ -596,6 +600,8 @@ export function buildTimeline(input: BuildTimelineInput): Scene[] {
       spentAt: exp.spentAt,
       participants: [...exp.participants],
       kind: exp.kind ?? "actual",
+      ...(exp.splitType ? { splitType: exp.splitType } : {}),
+      ...(exp.hasForced ? { hasForced: exp.hasForced } : {}),
     }));
 
     // Pick headline sceneKind from largest expense in this merged scene

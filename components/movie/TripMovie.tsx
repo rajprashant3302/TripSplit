@@ -4,7 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { createAvatar } from "@dicebear/core";
 import { adventurer } from "@dicebear/collection";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Compass,
   Download,
@@ -22,6 +22,8 @@ import {
   FullScreenScenarioStage,
   isFullScreenScenarioScene,
   MapCaptionOverlay,
+  type CategorySummaryItem,
+  type MemberBalanceSummaryItem,
 } from "@/components/movie/MovieSceneStage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,10 +44,23 @@ export interface TripMovieProps extends BuildTimelineInput {
   scenes?: Scene[];
   /** Total spent in integer minor units (passed from /lib/engine, never recomputed). */
   totalSpentMinor?: number;
+  /** Total planned costs in integer minor units (passed from /lib/engine). */
+  plannedTotalMinor?: number;
+  /** Pre-computed member balances from /lib/engine for the detailed summary outro. */
+  memberBalances?: MemberBalanceSummaryItem[];
   /** Auto-start playback when mounted (defaults to false unless requested). */
   autoPlay?: boolean;
   className?: string;
 }
+
+const CATEGORY_META: Record<string, { label: string; color: string }> = {
+  stay: { label: "Stay", color: "#4F46E5" },
+  food: { label: "Food & Drinks", color: "#FF6B4A" },
+  transport: { label: "Transport", color: "#F59E0B" },
+  activities: { label: "Activities", color: "#10B981" },
+  shopping: { label: "Shopping", color: "#EC4899" },
+  other: { label: "Other", color: "#64748B" },
+};
 
 const DEFAULT_MEMBER_COLORS = ["#4F46E5", "#FF6B4A", "#10B981", "#F59E0B", "#0EA5E9", "#EC4899"];
 
@@ -110,6 +125,8 @@ export function TripMovie({
   settlements,
   scenes: prebuiltScenes,
   totalSpentMinor,
+  plannedTotalMinor,
+  memberBalances,
   autoPlay = false,
   className,
 }: TripMovieProps) {
@@ -158,6 +175,22 @@ export function TripMovie({
     () => new Map(members.map((m) => [m.id, m.name])),
     [members]
   );
+
+  const categorySummary = React.useMemo<CategorySummaryItem[]>(() => {
+    const totals = new Map<string, number>();
+    for (const exp of expenses) {
+      if ((exp.kind ?? "actual") !== "actual") continue;
+      totals.set(exp.category, (totals.get(exp.category) ?? 0) + exp.amountMinor);
+    }
+    return Array.from(totals.entries())
+      .map(([category, amountMinor]) => ({
+        category,
+        label: CATEGORY_META[category]?.label ?? category,
+        color: CATEGORY_META[category]?.color ?? "#6366F1",
+        amountMinor,
+      }))
+      .sort((a, b) => b.amountMinor - a.amountMinor);
+  }, [expenses]);
 
   // Single rAF playback state
   const [currentMs, setCurrentMs] = React.useState(0);
@@ -397,8 +430,8 @@ export function TripMovie({
         className
       )}
     >
-      {/* 16:9 Stage: Real Leaflet India Map + Decluttered Full-Screen Scenario Layers */}
-      <div className="relative aspect-video w-full overflow-hidden bg-[#DCEEF8] dark:bg-[#091326]">
+      {/* 16:9 Stage: Real Leaflet India Map + Continuous Zoom + Smooth Crossfade Scenarios */}
+      <div className="relative aspect-video w-full overflow-hidden bg-[#ECE8E1] dark:bg-[#0B1324]">
         <MovieLeafletMap
           stops={stops}
           activeScene={activeScene}
@@ -407,70 +440,72 @@ export function TripMovie({
           prefersReducedMotion={prefersReducedMotion}
         />
 
-        {/* Full-screen Scenario Stage (food restaurant, hotel, ride, fun, shop, join, leave, settle) */}
-        {activeScene && isFullScenario ? (
-          <motion.div
-            key={`stage-${activeScene.id}`}
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.99 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 z-[450]"
-          >
-            <FullScreenScenarioStage
-              scene={activeScene}
-              tripStartDate={trip.startDate}
-              tripEndDate={trip.endDate}
-              totalSpentMinor={totalSpentMinor}
-              avatarById={avatarDataByMemberId}
-              memberNameById={memberNameById}
-              prefersReducedMotion={prefersReducedMotion}
-            />
-          </motion.div>
-        ) : (
-          <>
-            {/* Compact Map Scene Caption Bar (Bottom Left) */}
-            {activeScene ? (
+        {/* Smooth crossfade between Full-Screen Scenarios & Map Captions */}
+        <AnimatePresence mode="sync">
+          {activeScene && isFullScenario ? (
+            <motion.div
+              key={`stage-${activeScene.id}`}
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              transition={{ duration: 0.24, ease: "easeInOut" }}
+              className="pointer-events-none absolute inset-0 z-[450]"
+            >
+              <FullScreenScenarioStage
+                scene={activeScene}
+                tripStartDate={trip.startDate}
+                tripEndDate={trip.endDate}
+                totalSpentMinor={totalSpentMinor}
+                plannedTotalMinor={plannedTotalMinor}
+                memberBalances={memberBalances}
+                categorySummary={categorySummary}
+                avatarById={avatarDataByMemberId}
+                memberNameById={memberNameById}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            </motion.div>
+          ) : activeScene ? (
+            <motion.div
+              key={`caption-${activeScene.id}`}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 z-[440] max-w-md rounded-sheet border border-border px-3.5 py-2.5 shadow-soft backdrop-blur-md"
+            >
+              <MapCaptionOverlay
+                scene={activeScene}
+                tripStartDate={trip.startDate}
+                tripEndDate={trip.endDate}
+                totalSpentMinor={totalSpentMinor}
+              />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* Active crew avatars only when arriving at a stop (kept clear of pins) */}
+        {!isFullScenario && activeActors.length > 0 && activeScene?.type === "arrive" ? (
+          <div className="pointer-events-none absolute bottom-3 right-3 z-[440] hidden -space-x-2 sm:flex">
+            {activeActors.slice(0, 4).map((actor, idx) => (
               <motion.div
-                key={activeScene.id}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18 }}
-                className="bg-surface-elevated/92 pointer-events-none absolute bottom-3 left-3 z-[440] max-w-md rounded-sheet border border-border px-3.5 py-2.5 shadow-soft backdrop-blur-md"
+                key={`${activeScene?.id}-${actor.id}`}
+                initial={prefersReducedMotion ? false : { scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.25, delay: idx * 0.04 }}
+                className="relative h-9 w-9 overflow-hidden rounded-pill bg-surface-elevated shadow-soft"
+                style={{ border: `2px solid ${actor.info.color}` }}
+                title={actor.info.name}
               >
-                <MapCaptionOverlay
-                  scene={activeScene}
-                  tripStartDate={trip.startDate}
-                  tripEndDate={trip.endDate}
-                  totalSpentMinor={totalSpentMinor}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={actor.info.uri}
+                  alt={actor.info.name}
+                  className="h-full w-full object-cover"
                 />
               </motion.div>
-            ) : null}
-
-            {/* Active crew avatars only when arriving at a stop (kept clear of pins) */}
-            {activeActors.length > 0 && activeScene?.type === "arrive" ? (
-              <div className="pointer-events-none absolute bottom-3 right-3 z-[440] hidden -space-x-2 sm:flex">
-                {activeActors.slice(0, 4).map((actor, idx) => (
-                  <motion.div
-                    key={`${activeScene?.id}-${actor.id}`}
-                    initial={prefersReducedMotion ? false : { scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.25, delay: idx * 0.04 }}
-                    className="relative h-9 w-9 overflow-hidden rounded-pill bg-surface-elevated shadow-soft"
-                    style={{ border: `2px solid ${actor.info.color}` }}
-                    title={actor.info.name}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={actor.info.uri}
-                      alt={actor.info.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </motion.div>
-                ))}
-              </div>
-            ) : null}
-          </>
-        )}
+            ))}
+          </div>
+        ) : null}
 
         {/* Minimal Top HUD: Hide duplicate left pill during full-screen scenarios so zero clash */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[460] flex items-center justify-between gap-2">

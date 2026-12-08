@@ -159,9 +159,18 @@ export default function TripMoviePage() {
             spentAt: e.spent_at,
             participants: e.expense_shares.map((s) => s.member_id),
             kind: e.kind,
+            splitType: e.split_type,
+            hasForced: e.expense_shares.some((s) => s.forced),
           }))}
           settlements={optimalSettlements}
           totalSpentMinor={derived.totalSpentMinor}
+          plannedTotalMinor={derived.plannedTotalMinor}
+          memberBalances={derived.ledger.map((entry) => ({
+            memberId: entry.balance.memberId,
+            paid: entry.balance.paid,
+            owed: entry.balance.owed,
+            net: entry.balance.net,
+          }))}
         />
       )}
     </div>

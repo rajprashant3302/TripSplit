@@ -33,14 +33,54 @@ export interface AvatarLookupEntry {
   name: string;
 }
 
+export interface CategorySummaryItem {
+  category: string;
+  label: string;
+  amountMinor: number;
+  color: string;
+}
+
+export interface MemberBalanceSummaryItem {
+  memberId: string;
+  paid: number;
+  owed: number;
+  net: number;
+}
+
 interface MovieSceneStageProps {
   scene: Scene;
   tripStartDate?: string | null;
   tripEndDate?: string | null;
   totalSpentMinor?: number;
+  plannedTotalMinor?: number;
+  memberBalances?: MemberBalanceSummaryItem[];
+  categorySummary?: CategorySummaryItem[];
   avatarById: Map<string, AvatarLookupEntry>;
   memberNameById: Map<string, string>;
   prefersReducedMotion: boolean;
+}
+
+function formatSplitDetail(
+  item: {
+    participants: string[];
+    kind: "actual" | "planned";
+    splitType?: "equal" | "exact";
+    hasForced?: boolean;
+  },
+  payerName: string
+): string {
+  const parts = [`Paid by ${payerName}`];
+  if (item.kind === "planned") {
+    parts.push("Planned budget");
+  } else if (item.splitType === "exact") {
+    parts.push(`Exact split · ${item.participants.length} people`);
+  } else {
+    parts.push(`Equal · ${item.participants.length} people`);
+  }
+  if (item.hasForced) {
+    parts.push("Admin override");
+  }
+  return parts.join(" · ");
 }
 
 function formatDateRange(start?: string | null, end?: string | null): string | null {
@@ -162,6 +202,12 @@ export function MapCaptionOverlay({
  */
 export function FullScreenScenarioStage({
   scene,
+  tripStartDate,
+  tripEndDate,
+  totalSpentMinor,
+  plannedTotalMinor,
+  memberBalances,
+  categorySummary,
   avatarById,
   memberNameById,
   prefersReducedMotion,
@@ -300,20 +346,30 @@ export function FullScreenScenarioStage({
     );
   }
 
-  // Full-screen circular Settlement / Outro stage
-  const settlements =
-    scene.type === "settle"
-      ? (scene.payload as SettleScenePayload).settlements
-      : (scene.payload as OutroScenePayload).settlements;
-  const heading =
-    scene.type === "outro"
-      ? `${(scene.payload as OutroScenePayload).tripName} · Trip Complete`
-      : "Smart Settlement Circle";
+  // Settlement stage (circle + who pays whom)
+  if (scene.type === "settle") {
+    const settlePayload = scene.payload as SettleScenePayload;
+    return (
+      <FullScreenSettlementStage
+        settlements={settlePayload.settlements}
+        memberBalances={memberBalances}
+        avatarById={avatarById}
+        memberNameById={memberNameById}
+        prefersReducedMotion={prefersReducedMotion}
+      />
+    );
+  }
 
+  // Final Whole-Trip Detailed Summary Outro
+  const outroPayload = scene.payload as OutroScenePayload;
   return (
-    <FullScreenSettlementOutro
-      title={heading}
-      settlements={settlements}
+    <FullScreenDetailedSummaryOutro
+      payload={outroPayload}
+      dateRange={formatDateRange(tripStartDate, tripEndDate)}
+      totalSpentMinor={totalSpentMinor}
+      plannedTotalMinor={plannedTotalMinor}
+      memberBalances={memberBalances}
+      categorySummary={categorySummary}
       avatarById={avatarById}
       memberNameById={memberNameById}
       prefersReducedMotion={prefersReducedMotion}
@@ -450,7 +506,9 @@ function FullScreenExpenseScene({
             <>
               <div className="min-w-0">
                 <p className="truncate text-sm font-extrabold text-ink">{headline.title}</p>
-                <p className="text-xs text-muted-foreground">Paid by {payerName}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {formatSplitDetail(headline, payerName)}
+                </p>
               </div>
               <motion.span
                 initial={prefersReducedMotion ? false : { scale: 0.7 }}
@@ -578,9 +636,8 @@ function FullScreenExpenseScene({
             <>
               <div className="min-w-0">
                 <p className="truncate text-sm font-extrabold">{headline.title}</p>
-                <p className="text-xs text-slate-300">
-                  Paid by {payerName}
-                  {headline.kind === "planned" ? " · Planned" : ""}
+                <p className="truncate text-xs text-slate-300">
+                  {formatSplitDetail(headline, payerName)}
                 </p>
               </div>
               <span className="shrink-0 rounded-pill bg-indigo-500 px-3 py-1 font-mono text-xs font-extrabold text-white sm:text-sm">
@@ -758,7 +815,9 @@ function FullScreenExpenseScene({
           <>
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold text-ink">{headline.title}</p>
-              <p className="text-xs text-muted-foreground">Paid by {payerName}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {formatSplitDetail(headline, payerName)}
+              </p>
             </div>
             <span className="shrink-0 rounded-pill bg-primary px-3 py-1 font-mono text-xs font-extrabold text-white shadow-sm sm:text-sm">
               {payerAmount}
@@ -778,15 +837,15 @@ function FullScreenExpenseScene({
   );
 }
 
-function FullScreenSettlementOutro({
-  title,
+function FullScreenSettlementStage({
   settlements,
+  memberBalances,
   avatarById,
   memberNameById,
   prefersReducedMotion,
 }: {
-  title: string;
   settlements: Array<{ from: string; to: string; amountMinor: number }>;
+  memberBalances?: MemberBalanceSummaryItem[];
   avatarById: Map<string, AvatarLookupEntry>;
   memberNameById: Map<string, string>;
   prefersReducedMotion: boolean;
@@ -808,12 +867,14 @@ function FullScreenSettlementOutro({
   const paymentLabel =
     settlements.length === 0
       ? "All settled · 0 payments"
-      : `${settlements.length} ${settlements.length === 1 ? "payment" : "payments"}`;
+      : `${settlements.length} smart ${settlements.length === 1 ? "transfer" : "transfers"}`;
 
   return (
-    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#EEF2FF] via-[#F8FAFC] to-[#ECFDF5] p-4 dark:from-[#0F172A] dark:via-[#161E3A] dark:to-[#0C2621] sm:p-6">
+    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#EEF2FF]/95 via-[#F8FAFC]/95 to-[#ECFDF5]/95 p-4 backdrop-blur-md dark:from-[#0F172A]/95 dark:via-[#161E3A]/95 dark:to-[#0C2621]/95 sm:p-6">
       <div className="relative z-10 flex items-center gap-2 pt-0.5">
-        <span className="truncate text-sm font-extrabold text-ink sm:text-base">{title}</span>
+        <span className="truncate text-sm font-extrabold text-ink sm:text-base">
+          Minimal Settlement Graph
+        </span>
         <Badge variant="positive" className="px-2.5 py-0.5 text-[11px] font-extrabold">
           {paymentLabel}
         </Badge>
@@ -835,20 +896,6 @@ function FullScreenSettlementOutro({
                 <path d="M0,0 L8,4 L0,8 Z" fill="#10B981" />
               </marker>
             </defs>
-
-            {!prefersReducedMotion
-              ? CONFETTI_POINTS.map((c, idx) => (
-                  <motion.circle
-                    key={idx}
-                    cx={(c.x / 1600) * 840}
-                    cy={(c.y / 900) * 450}
-                    r="6"
-                    fill={c.color}
-                    animate={{ y: [0, 30, 0], opacity: [0.25, 1, 0.25] }}
-                    transition={{ duration: 1.8, delay: c.delay, repeat: Infinity }}
-                  />
-                ))
-              : null}
 
             <circle
               cx={cx}
@@ -906,7 +953,7 @@ function FullScreenSettlementOutro({
         <div className="space-y-2 md:col-span-6">
           {settlements.length === 0 ? (
             <div className="rounded-card border border-positive/30 bg-surface-elevated/90 p-3.5 text-center text-xs font-bold text-positive shadow-soft sm:text-sm">
-              Everyone is settled — 0 transfers needed!
+              Zero transfers needed — circular debts canceled cleanly!
             </div>
           ) : (
             settlements.slice(0, 4).map((t, idx) => (
@@ -921,6 +968,211 @@ function FullScreenSettlementOutro({
               </div>
             ))
           )}
+
+          {memberBalances && memberBalances.length > 0 ? (
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
+              {memberBalances.slice(0, 4).map((b) => (
+                <div
+                  key={b.memberId}
+                  className="flex items-center justify-between rounded-card border border-border/70 bg-surface/80 px-2.5 py-1 text-[11px]"
+                >
+                  <span className="truncate font-semibold text-muted-foreground">
+                    {memberNameById.get(b.memberId) ?? "Member"}
+                  </span>
+                  <Money paise={b.net} showSign className="text-[11px] font-extrabold" />
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FullScreenDetailedSummaryOutro({
+  payload,
+  dateRange,
+  totalSpentMinor,
+  plannedTotalMinor,
+  memberBalances,
+  categorySummary,
+  avatarById,
+  memberNameById,
+  prefersReducedMotion,
+}: {
+  payload: OutroScenePayload;
+  dateRange: string | null;
+  totalSpentMinor?: number;
+  plannedTotalMinor?: number;
+  memberBalances?: MemberBalanceSummaryItem[];
+  categorySummary?: CategorySummaryItem[];
+  avatarById: Map<string, AvatarLookupEntry>;
+  memberNameById: Map<string, string>;
+  prefersReducedMotion: boolean;
+}) {
+  const maxCatMinor = Math.max(1, ...(categorySummary ?? []).map((c) => c.amountMinor));
+
+  return (
+    <div className="from-[#EEF2FF]/92 via-[#FFFFFF]/92 to-[#ECFDF5]/92 dark:from-[#0B1120]/94 dark:via-[#111A30]/94 dark:to-[#0A221D]/94 relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br p-4 backdrop-blur-md sm:p-6">
+      {/* Decorative celebration particles */}
+      {!prefersReducedMotion ? (
+        <svg
+          viewBox="0 0 1600 900"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden="true"
+        >
+          {CONFETTI_POINTS.map((c, idx) => (
+            <motion.circle
+              key={idx}
+              cx={c.x}
+              cy={c.y}
+              r="7"
+              fill={c.color}
+              animate={{ y: [0, 36, 0], opacity: [0.2, 0.75, 0.2] }}
+              transition={{ duration: 2.1, delay: c.delay, repeat: Infinity }}
+            />
+          ))}
+        </svg>
+      ) : null}
+
+      {/* Header + 4 Key Trip Metrics */}
+      <div className="relative z-10 space-y-2.5 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <h3 className="text-sm font-extrabold tracking-tight text-ink sm:text-base">
+            {payload.tripName} · Full Summary
+          </h3>
+          {dateRange ? (
+            <Badge variant="secondary" className="font-mono text-[10px]">
+              {dateRange}
+            </Badge>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-card border border-border bg-surface-elevated/90 px-3 py-1.5 shadow-sm">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Actual Spend
+            </p>
+            <Money paise={totalSpentMinor ?? 0} tone="neutral" className="text-sm font-extrabold" />
+          </div>
+          <div className="rounded-card border border-border bg-surface-elevated/90 px-3 py-1.5 shadow-sm">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {plannedTotalMinor && plannedTotalMinor > 0 ? "Planned Costs" : "Expenses"}
+            </p>
+            {plannedTotalMinor && plannedTotalMinor > 0 ? (
+              <Money paise={plannedTotalMinor} tone="neutral" className="text-sm font-extrabold" />
+            ) : (
+              <span className="font-mono text-sm font-extrabold text-ink">
+                {payload.expenseCount}
+              </span>
+            )}
+          </div>
+          <div className="rounded-card border border-border bg-surface-elevated/90 px-3 py-1.5 shadow-sm">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Route Stops
+            </p>
+            <p className="font-mono text-sm font-extrabold text-ink">
+              {payload.stopCount} cities · {payload.memberCount} crew
+            </p>
+          </div>
+          <div className="rounded-card border border-positive/30 bg-positive/10 px-3 py-1.5 shadow-sm">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-positive">
+              Final Settle
+            </p>
+            <p className="font-mono text-sm font-extrabold text-positive">
+              {payload.settlements.length}{" "}
+              {payload.settlements.length === 1 ? "payment" : "payments"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 2-Column Detailed Breakdown: Categories (Left) + Traveler Ledger & Transfers (Right) */}
+      <div className="relative z-10 grid flex-1 items-center gap-3 pt-2 md:grid-cols-12">
+        {/* Spend by Category Bars */}
+        <div className="space-y-1.5 rounded-sheet border border-border bg-surface-elevated/90 p-3 shadow-soft md:col-span-6">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+            Spend Breakdown
+          </p>
+          {categorySummary && categorySummary.length > 0 ? (
+            <div className="space-y-1.5">
+              {categorySummary.slice(0, 5).map((cat) => {
+                const widthPct = Math.max(8, Math.round((cat.amountMinor / maxCatMinor) * 100));
+                return (
+                  <div key={cat.category} className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <span className="text-ink">{cat.label}</span>
+                      <Money paise={cat.amountMinor} tone="neutral" className="text-[11px]" />
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-pill bg-secondary">
+                      <div
+                        className="h-full rounded-pill"
+                        style={{ width: `${widthPct}%`, backgroundColor: cat.color }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">No expenses recorded yet.</p>
+          )}
+        </div>
+
+        {/* Final Balances & Settle Transfers */}
+        <div className="space-y-1.5 rounded-sheet border border-border bg-surface-elevated/90 p-3 shadow-soft md:col-span-6">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+            Member Net &amp; Transfers
+          </p>
+          {memberBalances && memberBalances.length > 0 ? (
+            <div className="space-y-1">
+              {memberBalances.slice(0, 4).map((b) => {
+                const av = avatarById.get(b.memberId);
+                return (
+                  <div
+                    key={b.memberId}
+                    className="flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {av ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={av.uri}
+                          alt={av.name}
+                          className="h-4 w-4 rounded-pill object-cover"
+                        />
+                      ) : null}
+                      <span className="truncate font-bold text-ink">
+                        {memberNameById.get(b.memberId) ?? "Member"}
+                      </span>
+                      <span className="hidden text-[10px] text-muted-foreground sm:inline">
+                        (Paid {formatPaiseToINR(b.paid)})
+                      </span>
+                    </div>
+                    <Money paise={b.net} showSign className="shrink-0 text-[11px] font-extrabold" />
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {payload.settlements.length > 0 ? (
+            <div className="border-t border-border pt-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                {payload.settlements.slice(0, 3).map((t, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1 rounded-pill border border-positive/30 bg-positive/10 px-2 py-0.5 text-[10px] font-bold text-positive"
+                  >
+                    {memberNameById.get(t.from) ?? "M"} → {memberNameById.get(t.to) ?? "M"}{" "}
+                    {formatPaiseToINR(t.amountMinor)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
